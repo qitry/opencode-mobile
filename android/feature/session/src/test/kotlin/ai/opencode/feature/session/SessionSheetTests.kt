@@ -296,7 +296,7 @@ class SessionSheetTests {
                     initialTranscriptIsFresh = true,
                     items = openItems,
                     earlierHistory = State.EarlierHistory.Exhausted,
-                    contextUsage = OpenCodeContextUsage(tokens = 1_560, model = model),
+                    contextUsage = OpenCodeContextUsage(tokens = 1_560, model = model, input = 1_000, output = 200, reasoning = 50, cacheRead = 300, cacheWrite = 10),
                 ).adoptServerModel(null)
             }
             store.receive(Action.AcceptedTranscriptUpdated(session.id, openItems))

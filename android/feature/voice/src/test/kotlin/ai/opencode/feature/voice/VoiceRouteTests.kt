@@ -22,7 +22,7 @@ import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
 class VoiceRouteTests {
-    private val server = OpenCodeServer(url = "http://localhost:4096", username = "", password = "")
+    private val server = OpenCodeServer(url = "http://localhost:4096", username = "", password = "", name = "Localhost")
     private val session = OpenCodeSession(id = "route", serverTitle = "Routing", projectID = "p", directory = "/project", updatedAt = Instant.EPOCH)
 
     /**

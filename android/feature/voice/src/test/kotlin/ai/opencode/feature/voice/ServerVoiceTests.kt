@@ -45,7 +45,7 @@ private fun arr(vararg values: JsonElement): JsonElement = JsonArray(values.toLi
 private fun parsed(bytes: ByteArray): JsonElement = Json.parseToJsonElement(bytes.decodeToString())
 
 class ServerVoiceTests {
-    private val server = OpenCodeServer(url = "http://127.0.0.1:4096", username = "opencode", password = "secret")
+    private val server = OpenCodeServer(url = "http://127.0.0.1:4096", username = "opencode", password = "secret", name = "Server 1")
     private val session = OpenCodeSession(
         id = "ses_voice",
         serverTitle = "Server Voice",

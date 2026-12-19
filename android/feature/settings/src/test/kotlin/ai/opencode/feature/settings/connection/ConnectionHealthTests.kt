@@ -355,10 +355,10 @@ class ConnectionHealthTests {
     @Test fun theCardNamesTheMachineNotItsAddress() {
         val direct = OpenCodeServer(url = "http://100.101.102.103:4096", username = "opencode", password = "")
         assertEquals("100.101.102.103", ServerCardName.lookupAddress(direct))
-        // An unnamed server uses its stable CamelCase fallback, never its address.
-        assertEquals(direct.friendlyName, ServerCardName.name(direct, resolved = null))
-        assertTrue(ServerCardName.name(direct, resolved = null).all { it.isLetter() })
-        assertEquals(direct.friendlyName, ServerCardName.name(direct, resolved = "my-mac"))
+        // An unnamed server uses the fixed fallback, never its address or a random name.
+        assertEquals("Server", direct.friendlyName)
+        assertEquals("Server", ServerCardName.name(direct, resolved = null))
+        assertEquals("Server", ServerCardName.name(direct, resolved = "my-mac"))
         val loopback = OpenCodeServer(url = "http://127.0.0.1:4117", username = "opencode", password = "")
         assertEquals(loopback.friendlyName, ServerCardName.name(loopback, resolved = null))
         val named = direct.copy(name = "Work")

@@ -90,6 +90,7 @@ private class GlassMenuEntry(
 ) {
     var anchor by mutableStateOf(Rect.Zero)
     var maxHeight by mutableStateOf<Dp?>(null)
+    var scrollable by mutableStateOf(true)
     var onDismiss by mutableStateOf(initialDismiss)
     var content: @Composable ColumnScope.() -> Unit by mutableStateOf(initialContent)
     var initialScroll by mutableStateOf<((Int) -> Int)?>(null)
@@ -114,7 +115,7 @@ private val LocalGlassInsideSource = staticCompositionLocalOf { false }
 private val LocalLocalBlurState = staticCompositionLocalOf<HazeState?> { null }
 
 private fun defaultGlassTint(colors: OpenCodeColors): Color =
-    if (colors.isDark) colors.floating.copy(alpha = 0.68f) else Color.White.copy(alpha = 0.76f)
+    if (colors.isDark) colors.floating.copy(alpha = 0.46f) else Color.White.copy(alpha = 0.44f)
 
 /**
  * Wraps the app's root once: provides the shared [HazeState] for [openCodeGlassBlur] and hosts
@@ -205,7 +206,7 @@ fun Modifier.openCodeGlassBlur(
     }
     val input = remember(state) { HazeInput.Sources(state) }
     val filled = clipped
-        .hazeBlur(input = input, style = style)
+        .hazeBlur(input = input, style = style, expandLayerBounds = false)
         .background(resolvedTint, shape)
     return if (hairline) filled.border(OpenCodeGlassDefaults.hairline, colors.border, shape) else filled
 }
@@ -245,6 +246,7 @@ fun OpenCodeGlassMenu(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     maxHeight: Dp? = null,
+    scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     GlassMenuAnchor(
@@ -254,6 +256,7 @@ fun OpenCodeGlassMenu(
         maxHeight = maxHeight,
         initialScroll = null,
         contentModifier = Modifier,
+        scrollable = scrollable,
         content = content,
     )
 }
@@ -266,6 +269,7 @@ internal fun GlassMenuAnchor(
     maxHeight: Dp? = null,
     initialScroll: ((viewportPx: Int) -> Int)? = null,
     contentModifier: Modifier = Modifier,
+    scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val backdrop = LocalGlassBackdrop.current
@@ -279,6 +283,7 @@ internal fun GlassMenuAnchor(
         SideEffect {
             entry.anchor = anchor
             entry.maxHeight = maxHeight
+            entry.scrollable = scrollable
             entry.onDismiss = { currentDismiss() }
             entry.content = currentContent
             entry.initialScroll = currentInitialScroll
@@ -319,11 +324,12 @@ private fun GlassOverlayHost(backdrop: GlassBackdrop, modifier: Modifier = Modif
     Box(modifier.fillMaxSize().onGloballyPositioned { hostOrigin = it.positionInRoot() }) {
         if (slots.isNotEmpty()) {
             val dismiss: () -> Unit = { activeMenus.lastOrNull()?.onDismiss?.invoke() }
-            FullScreenGlassLayer(
-                hazeState = backdrop.hazeState,
-                visible = activeMenus.isNotEmpty(),
-                reduceMotion = reduceMotion,
-                onDismiss = dismiss,
+            // Transparent outside-tap catcher: menus blur only their own card, never the page.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clickable(interactionSource = null, indication = null, onClick = dismiss)
+                    .clearAndSetSemantics {},
             )
             slots.forEach { entry ->
                 key(entry) {
@@ -340,46 +346,6 @@ private fun GlassOverlayHost(backdrop: GlassBackdrop, modifier: Modifier = Modif
             }
         }
     }
-}
-
-@Composable
-private fun FullScreenGlassLayer(
-    hazeState: HazeState,
-    visible: Boolean,
-    reduceMotion: Boolean,
-    onDismiss: () -> Unit,
-) {
-    val colors = OpenCodeTheme.colors
-    val layerAlpha = remember { Animatable(0f) }
-    LaunchedEffect(visible, reduceMotion) {
-        val spec: FiniteAnimationSpec<Float> = MotionRole.Dim.animation<Float>(
-            phase = if (visible) MotionPhase.Enter else MotionPhase.Exit,
-            reduceMotion = reduceMotion,
-        )
-        layerAlpha.animateTo(if (visible) 1f else 0f, spec)
-    }
-    val scrim = if (colors.isDark) Color.Black.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.14f)
-    val style = remember(hazeState) {
-        HazeBlurStyle {
-            blurRadius(OpenCodeGlassDefaults.menuBlurRadius)
-            noiseFactor(0.05f)
-        }
-    }
-    val input = remember(hazeState) { HazeInput.Sources(hazeState) }
-    val base = Modifier
-        .fillMaxSize()
-        .graphicsLayer { alpha = layerAlpha.value }
-    val glass = if (colors.highContrast) {
-        base.background(colors.canvas)
-    } else {
-        base.hazeBlur(input = input, style = style).drawBehind { drawRect(scrim) }
-    }
-    val layer = if (visible) {
-        glass.clickable(interactionSource = null, indication = null, onClick = onDismiss)
-    } else {
-        glass
-    }
-    Box(layer.clearAndSetSemantics {})
 }
 
 private class TransformOriginHolder {
@@ -425,7 +391,7 @@ private fun GlassMenuSlot(
             .first()
             .let { (viewport, max) -> scroll.scrollTo(initialScroll(viewport).coerceIn(0, max)) }
     }
-    val tint = if (colors.isDark) colors.floating.copy(alpha = 0.68f) else Color.White.copy(alpha = 0.76f)
+    val tint = if (colors.isDark) colors.floating.copy(alpha = 0.48f) else Color.White.copy(alpha = 0.46f)
     SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
         val hostWidth = constraints.maxWidth
         val hostHeight = constraints.maxHeight
@@ -493,18 +459,35 @@ private fun GlassMenuCard(
 ) {
     val colors = OpenCodeTheme.colors
     val fill = if (opaque) colors.floating else tint
+    val hazeState = LocalGlassBackdrop.current?.hazeState
+    val blurStyle = remember(hazeState) {
+        HazeBlurStyle {
+            blurRadius(OpenCodeGlassDefaults.menuBlurRadius)
+            noiseFactor(0.05f)
+        }
+    }
+    val input = remember(hazeState) { hazeState?.let { HazeInput.Sources(it) } }
+    var base = modifier
+        .then(entry.contentModifier)
+        .shadow(16.dp, shape, clip = false)
+        .clip(shape)
+    if (!opaque && input != null) {
+        base = base.hazeBlur(input = input, style = blurStyle, expandLayerBounds = false)
+    }
+    base = base
+        .background(fill, shape)
+        .border(OpenCodeGlassDefaults.hairline, colors.border, shape)
+        .pointerInput(entry) { detectTapGestures { } }
+        .then(
+            if (entry.scrollable) {
+                Modifier.widthIn(min = 200.dp, max = 340.dp).width(IntrinsicSize.Max)
+            } else {
+                Modifier.widthIn(min = 200.dp, max = 340.dp)
+            },
+        )
+        .padding(vertical = OpenCodeMenuDefaults.containerPadding)
     Column(
-        modifier = modifier
-            .then(entry.contentModifier)
-            .shadow(16.dp, shape, clip = false)
-            .clip(shape)
-            .background(fill, shape)
-            .border(OpenCodeGlassDefaults.hairline, colors.border, shape)
-            .pointerInput(entry) { detectTapGestures { } }
-            .widthIn(min = 200.dp, max = 340.dp)
-            .width(IntrinsicSize.Max)
-            .padding(vertical = OpenCodeMenuDefaults.containerPadding)
-            .verticalScroll(scroll),
+        modifier = if (entry.scrollable) base.verticalScroll(scroll) else base,
     ) {
         entry.content.invoke(this)
     }

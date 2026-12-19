@@ -400,12 +400,34 @@ class InlineRowsTests {
             kind = TranscriptNoticeKind(TranscriptNoticeKind.Source.Shell, TranscriptNoticeKind.Outcome.Finished),
         )
         assertEquals("A lone tool is direct", 1, direct(read)?.size ?: -1)
+        assertEquals("A lone non-read tool is direct", 1, direct(tool("t1", call("shell")))?.size ?: -1)
         assertEquals("A lone subagent is direct", 1, direct(subagent)?.size ?: -1)
         assertEquals("Notices beside a lone tool stay direct", 2, direct(subagent, notice)?.size ?: -1)
         assertEquals("A lone notice is direct", 1, direct(notice)?.size ?: -1)
+        val singleReadRow = InlineToolRow("r1", listOf("r1"), InlineToolRow.Kind.Reads(listOf(call("read", mapOf("path" to str("a.md"))))))
+        assertEquals("A Kind.Reads row with one call is direct", 1, InlineToolRow.directRows(listOf(singleReadRow))?.size ?: -1)
         assertNull("Two tools fold", direct(read, tool("t2", call("shell"))))
         assertNull("Merged reads fold as several calls", direct(read("r1", "a.md"), read("r2", "b.md")))
         assertNull("Two notices fold", direct(notice, notice.copy(id = "n2")))
+        assertNull("No rows fold nothing", InlineToolRow.directRows(emptyList()))
+    }
+
+    @Test fun directRowsIgnoreDisclosureStateAndVerbosity() {
+        val toolRow = InlineToolRow("t1", listOf("t1"), InlineToolRow.Kind.Tool(call("shell", mapOf("command" to str("ls")))))
+        val readRow = InlineToolRow("r1", listOf("r1"), InlineToolRow.Kind.Reads(listOf(call("read", mapOf("path" to str("a.md"))))))
+        val subagentRow = InlineToolRow("s1", listOf("s1"), InlineToolRow.Kind.Tool(call("subagent", mapOf("description" to str("Review")))))
+        val state = TranscriptDisclosureState(TranscriptVerbosity.Low)
+        state.setOpen(TranscriptDisclosureState.Kind.Tools, "t1", open = false)
+        state.setOpen(TranscriptDisclosureState.Kind.Tools, "r1", open = false)
+        state.setOpen(TranscriptDisclosureState.Kind.Tools, "s1", open = false)
+        for (verbosity in TranscriptVerbosity.entries) {
+            state.changeVerbosity(verbosity)
+            assertEquals("A lone tool stays direct at $verbosity", listOf("t1"), InlineToolRow.directRows(listOf(toolRow))?.map { it.id })
+            assertEquals("A lone read row stays direct at $verbosity", listOf("r1"), InlineToolRow.directRows(listOf(readRow))?.map { it.id })
+            assertEquals("A lone subagent stays direct at $verbosity", listOf("s1"), InlineToolRow.directRows(listOf(subagentRow))?.map { it.id })
+        }
+        assertNull("Several tools still fold", InlineToolRow.directRows(listOf(toolRow, subagentRow)))
+        assertNull("Several calls in one read row still fold", InlineToolRow.directRows(listOf(readRow.copy(kind = InlineToolRow.Kind.Reads(listOf(call("read"), call("read")))))))
     }
 
     @Test fun thoughtsStartOpenOnlyWhileStreamingAndFinishCollapsedUnlessToggled() {

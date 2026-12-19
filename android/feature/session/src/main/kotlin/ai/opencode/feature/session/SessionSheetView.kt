@@ -277,8 +277,8 @@ internal fun sheetGlassTint(): Color {
     return OpenCodeSurfaces.color.copy(
         alpha = when {
             colors.highContrast -> 0.92f
-            colors.isDark -> 0.68f
-            else -> 0.8f
+            colors.isDark -> 0.42f
+            else -> 0.44f
         },
     )
 }
@@ -743,7 +743,7 @@ private data class CaptionAutoSize(val min: TextUnit, val max: TextUnit) : TextA
 // MARK: Model, context, cost
 
 @Composable
-private fun cardFill(): Color {
+internal fun cardFill(): Color {
     val colors = OpenCodeTheme.colors
     return when {
         colors.isDark && colors.highContrast -> colors.text.copy(alpha = 0.11f)
@@ -754,7 +754,7 @@ private fun cardFill(): Color {
 }
 
 /** The desktop card: small radius, a hairline ring around its quiet fill. */
-private val cardShape = RoundedCornerShape(OpenCodeRadius.card)
+internal val cardShape = RoundedCornerShape(OpenCodeRadius.card)
 
 @Composable
 private fun DetailsCard(details: SessionSheetDetails, onModelTapped: () -> Unit, providerIcon: (@Composable (String, String?, Dp) -> Unit)?, onContextTapped: () -> Unit) {

@@ -650,6 +650,6 @@ internal const val XXXL_FONT_SCALE = 23f / 17f
 val OpenCodeColors.drawerCanvas: Color
     get() = canvas
 
-/** The frosted drawer panel's tint: mostly opaque so the glass stays readable. */
+/** The frosted drawer panel's tint over the blurred backdrop. */
 val OpenCodeColors.drawerGlassTint: Color
-    get() = canvas.copy(alpha = if (isDark) 0.78f else 0.80f)
+    get() = canvas.copy(alpha = if (isDark) 0.48f else 0.44f)

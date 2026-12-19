@@ -7,10 +7,8 @@ import ai.opencode.core.motion.motionPress
 import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeMinTapTarget
-import ai.opencode.core.ui.OpenCodeSurfaces
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
-import ai.opencode.core.ui.openCodeGlassBlur
 import ai.opencode.core.ui.openCodeTapTarget
 import ai.opencode.core.ui.rememberHighContrast
 import ai.opencode.feature.drawer.R
@@ -37,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
@@ -85,23 +82,12 @@ fun DrawerButton(
     )
     val attentionState = stringResource(R.string.drawer_button_attention_state)
     val unreadState = stringResource(R.string.drawer_button_unread_state)
-    val colors = OpenCodeTheme.colors
-    val shape = CircleShape
-    val tint = OpenCodeSurfaces.color.copy(
-        alpha = when {
-            colors.highContrast -> 0.92f
-            colors.isDark -> 0.55f
-            else -> 0.68f
-        },
-    )
     val interactions = remember { MutableInteractionSource() }
     Box(modifier.size(size), contentAlignment = Alignment.CenterStart) {
         Box(
             Modifier
                 .size(size)
-                .shadow(OpenCodeSurfaces.raisedShadow, shape, clip = false)
-                .clip(shape)
-                .openCodeGlassBlur(shape = shape, tint = tint, hairline = true)
+                .clip(CircleShape)
                 .clickable(
                     interactionSource = interactions,
                     indication = LocalIndication.current,

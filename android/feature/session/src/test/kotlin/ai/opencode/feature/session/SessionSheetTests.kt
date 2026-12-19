@@ -118,6 +118,45 @@ class SessionSheetTests {
         assertEquals(0.64, state.contextFraction)
     }
 
+    @Test fun contextBreakdownAmountsCoverFreeAndUnknownLimits() {
+        val known = contextBreakdownAmounts(
+            tokens = 128_000,
+            limit = 400_000,
+            input = 30_000,
+            output = 2_000,
+            reasoning = 1_000,
+            cacheRead = 90_000,
+            cacheWrite = 5_000,
+        )
+        assertEquals(30_000, known.input)
+        assertEquals(272_000, known.free)
+        assertEquals(32, contextPercent(128_000, 400_000))
+
+        val noLimit = contextBreakdownAmounts(
+            tokens = 128_000,
+            limit = null,
+            input = 30_000,
+            output = 2_000,
+            reasoning = 1_000,
+            cacheRead = 90_000,
+            cacheWrite = 5_000,
+        )
+        assertNull(noLimit.free)
+        assertNull(contextPercent(128_000, null))
+
+        val fallback = contextBreakdownAmounts(
+            tokens = 64_000,
+            limit = 400_000,
+            input = 0,
+            output = 0,
+            reasoning = 0,
+            cacheRead = 0,
+            cacheWrite = 0,
+        )
+        assertEquals(64_000, fallback.input)
+        assertEquals(336_000, fallback.free)
+    }
+
     @Test fun contextRingTintTracksTheThresholds() {
         val primary = Color.Black
         val red = Color.Red

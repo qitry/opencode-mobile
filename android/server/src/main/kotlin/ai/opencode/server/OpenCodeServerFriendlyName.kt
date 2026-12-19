@@ -3,24 +3,24 @@ package ai.opencode.server
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.strings.localized
 import ai.opencode.server.internal.UrlParts
-import kotlin.random.Random
 
 /**
  * Moved down to `:server` because App and Drawer both name servers with it. A name to show, never
- * an address: the user's name, else a stable random CamelCase name (never the URL or host; saved
- * servers are given a persisted name on launch, this is only the fallback before that).
+ * an address: the user's name, else a fixed localized fallback. Random names are assigned once
+ * when a server is added and persisted in [OpenCodeServer.name].
  */
 val OpenCodeServer.friendlyName: String
     get() = friendlyName(among = shared(ServerSharedKeys.savedServers).value)
 
 /**
  * [friendlyName] among [among] (the saved servers). A named server keeps its name; an unnamed one
- * gets a stable CamelCase fallback derived from its identity, unique among [among].
+ * shows the fixed localized fallback, never a random or address-derived name.
  */
+@Suppress("UNUSED_PARAMETER")
 fun OpenCodeServer.friendlyName(among: List<OpenCodeServer>): String {
     val chosen = name?.trim().orEmpty()
     if (chosen.isNotEmpty()) return chosen
-    return randomServerName(among = among, random = Random(persistenceID.hashCode()))
+    return localized(R.string.server_friendly_name_fallback)
 }
 
 /** A friendly name for an address: a URL, `host`, `host:port`, `[v6]:port` or a bare IPv6 address. */

@@ -624,20 +624,16 @@ class AppFeatureTests {
 
     @Test
     fun credentialFieldFocusOrderAndNamePromptUsesFriendlyName() {
-        fun assertCamelCase(name: String) {
-            assertTrue("Expected CamelCase, got $name", name.first().isUpperCase() && name.drop(1).any { it.isUpperCase() })
-            assertTrue("Expected letters only, got $name", name.all { it.isLetter() })
-        }
         var state = shared.appState().copy(serverURL = "")
         assertEquals("Optional", shared.run { state.credentialNamePrompt })
         state = state.copy(serverURL = "http://my-mac.local:4096")
         val firstPrompt = shared.run { state.credentialNamePrompt }
-        assertCamelCase(firstPrompt)
+        assertEquals("Server", firstPrompt)
         assertFalse(firstPrompt.contains("mac", ignoreCase = true))
         assertEquals(firstPrompt, shared.run { state.credentialNamePrompt })
         state = state.copy(serverURL = "https://work_box.tail1234.ts.net:4096")
         val secondPrompt = shared.run { state.credentialNamePrompt }
-        assertCamelCase(secondPrompt)
+        assertEquals("Server", secondPrompt)
         assertFalse(secondPrompt.contains("work", ignoreCase = true) || secondPrompt.contains("box", ignoreCase = true))
 
         val paired = OpenCodeServer(
@@ -646,12 +642,12 @@ class AppFeatureTests {
         )
         state = state.copy(editingSavedServer = paired).load(paired)
         val editPrompt = shared.run { state.credentialNamePrompt }
-        assertCamelCase(editPrompt)
+        assertEquals("Server", editPrompt)
         assertFalse(editPrompt.contains("old-mac", ignoreCase = true) || editPrompt.contains("192.168.1.20"))
         state = state.copy(serverURL = "http://10.0.0.5:4096")
         val otherPrompt = shared.run { state.credentialNamePrompt }
-        assertCamelCase(otherPrompt)
-        assertFalse(otherPrompt.contains("10.0.0.5") || otherPrompt.contains("Server"))
+        assertEquals("Server", otherPrompt)
+        assertFalse(otherPrompt.contains("10.0.0.5"))
     }
 
     @Test

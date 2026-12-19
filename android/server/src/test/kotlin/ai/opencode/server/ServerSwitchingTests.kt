@@ -20,7 +20,7 @@ class ServerSwitchingTests {
     fun friendlyNamesNeverShowAnAddress() {
         fun unnamed(url: String, others: List<String> = emptyList()) =
             OpenCodeServer(url = url, username = "opencode", password = "", alternateURLs = others)
-        // An unnamed server gets a CamelCase name, never its URL, host, or IP.
+        // An unnamed server shows the fixed fallback, never its URL, host, IP, or a random name.
         val addresses = listOf(
             "http://100.101.102.103:4096",
             "http://192.168.1.20:4096",
@@ -33,11 +33,11 @@ class ServerSwitchingTests {
         for (address in addresses) {
             val server = unnamed(address, listOf("http://kits-mac.tail1234.ts.net:4096"))
             val name = server.friendlyName
-            assertTrue("Expected CamelCase, got $name", name.first().isUpperCase() && name.drop(1).any { it.isUpperCase() })
-            assertTrue("Expected letters only, got $name", name.all { it.isLetter() })
+            assertEquals("Server", name)
+            assertEquals("Server", server.friendlyName(among = listOf(server)))
+            assertEquals("Server", server.displayName)
+            assertEquals("Server", server.defaultName)
             assertFalse("Never the host: $name", name.contains("192") || name.contains("devbox", ignoreCase = true) || name.contains("basebook", ignoreCase = true))
-            // The fallback is stable for the same server and saved list.
-            assertEquals(name, server.friendlyName(among = listOf(server)))
         }
         // The address-only helper stays available for callers that explicitly want it.
         assertEquals("Server 1c2d", friendlyServerName("fe80::1c2d%en0"))
@@ -49,16 +49,17 @@ class ServerSwitchingTests {
     }
 
     @Test
-    fun unnamedServersGetRandomCamelCaseNamesAndNamedServersKeepTheirs() {
+    fun unnamedServersShowTheFixedFallbackAndNamedServersKeepTheirs() {
         fun server(url: String, name: String? = null) = OpenCodeServer(url = url, username = "opencode", password = "", name = name)
         val first = server("http://10.0.2.2:4196")
         val second = server("http://10.0.2.2:4197")
         val saved = listOf(first, second, server("http://192.168.1.20:4096"))
         val name = first.friendlyName(among = saved)
-        assertTrue(name.isNotBlank())
-        assertTrue("Expected CamelCase, got $name", name.first().isUpperCase() && name.drop(1).any { it.isUpperCase() })
+        assertEquals("Server", name)
         assertFalse(name.contains("10.0.2.2"))
         assertEquals(name, first.friendlyName(among = saved))
+        assertEquals(name, second.friendlyName(among = saved))
+        assertEquals(name, first.displayName)
         // A chosen name stays as given, even when it looks like an old generated one.
         val named = server("http://10.0.2.2:4197", name = "Server 2")
         assertEquals("Server 2", named.friendlyName(among = listOf(first, named)))
@@ -67,14 +68,14 @@ class ServerSwitchingTests {
     }
 
     @Test
-    fun defaultNameIsRandomCamelCaseNeverTheAddress() {
+    fun defaultNameIsTheFixedFallbackNeverTheAddressOrRandom() {
         val paired = OpenCodeServer(
             url = "https://k7q2m9x4.opentunnel.xyz", username = "opencode", password = "",
             alternateURLs = listOf("http://192.168.1.20:4096", "http://basebook.tail1234.ts.net:4096"),
         )
-        assertEquals(paired.defaultName, paired.displayName)
-        assertTrue(paired.displayName.first().isUpperCase() && paired.displayName.drop(1).any { it.isUpperCase() })
-        assertTrue(paired.displayName.all { it.isLetter() })
+        assertEquals("Server", paired.defaultName)
+        assertEquals("Server", paired.displayName)
+        assertEquals("Server", paired.friendlyName)
         assertFalse(paired.displayName.contains("basebook"))
         assertFalse(paired.displayName.contains("192.168"))
 
@@ -82,17 +83,19 @@ class ServerSwitchingTests {
             url = "http://10.0.0.4:4096", username = "opencode", password = "",
             alternateURLs = listOf("http://studio.local:4096"),
         )
-        assertTrue(bonjour.displayName.all { it.isLetter() })
+        assertEquals("Server", bonjour.displayName)
         assertFalse(bonjour.displayName.contains("studio"))
         assertEquals(bonjour.displayName, bonjour.defaultName)
     }
 
     @Test
-    fun aChosenNameWinsAndABlankOneFallsBackToRandom() {
+    fun aChosenNameWinsAndABlankOneFallsBackToTheFixedFallback() {
         var server = OpenCodeServer(url = "http://basebook.local:4096", username = "opencode", password = "", name = "  Work Mac ")
         assertEquals("Work Mac", server.displayName)
+        assertEquals("Work Mac", server.friendlyName)
         server = server.copy(name = "   ")
-        assertTrue(server.displayName.all { it.isLetter() })
+        assertEquals("Server", server.displayName)
+        assertEquals("Server", server.friendlyName)
         assertFalse(server.displayName.contains("basebook"))
         assertEquals(server.defaultName, server.displayName)
     }

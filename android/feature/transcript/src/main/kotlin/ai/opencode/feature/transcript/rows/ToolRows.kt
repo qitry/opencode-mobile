@@ -383,8 +383,16 @@ private fun InlineToolRowView(
             ScriptLinks(entry, row)
         }
         is InlineToolRow.Kind.Notice -> InlineRowLabel(row, Modifier.semantics(mergeDescendants = true) {})
-        is InlineToolRow.Kind.Tool -> InlineRowDisclosure(entry, row, listOf(row.id to kind.call), startsExpanded = if (direct) true else null)
-        is InlineToolRow.Kind.Reads -> InlineRowDisclosure(entry, row, row.memberIDs.zip(kind.calls), startsExpanded = if (direct) true else null)
+        is InlineToolRow.Kind.Tool -> if (direct) {
+            DirectInlineToolRow(entry, row, listOf(row.id to kind.call))
+        } else {
+            InlineRowDisclosure(entry, row, listOf(row.id to kind.call))
+        }
+        is InlineToolRow.Kind.Reads -> if (direct) {
+            DirectInlineToolRow(entry, row, row.memberIDs.zip(kind.calls))
+        } else {
+            InlineRowDisclosure(entry, row, row.memberIDs.zip(kind.calls))
+        }
     }
 }
 
@@ -448,14 +456,56 @@ private fun ScriptSheet(entry: TranscriptEntry, key: String, script: OpenCodeToo
 }
 
 @Composable
+private fun DirectInlineToolRow(
+    entry: TranscriptEntry,
+    row: InlineToolRow,
+    bodies: List<Pair<String, OpenCodeToolCall>>,
+) {
+    val failedLabel = stringResource(R.string.transcript_tool_failed)
+    val runningLabel = stringResource(R.string.transcript_tool_running)
+    var detailFits by remember(row.id) { mutableStateOf(true) }
+    val script = scriptsOf(entry, row).firstOrNull()
+    var scriptOpen by remember(row.id) { mutableStateOf(false) }
+    val status = if (row.isFailed) failedLabel else if (row.isRunning) runningLabel else null
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            InlineRowLabel(
+                row,
+                Modifier
+                    .weight(1f)
+                    .semantics(mergeDescendants = true) {
+                        if (status != null) stateDescription = status
+                    },
+                onDetailFits = { detailFits = it },
+            )
+            if (script != null) {
+                Text(
+                    stringResource(R.string.transcript_tool_view_script),
+                    Modifier
+                        .padding(start = TranscriptMetrics.compact, end = TranscriptMetrics.compact)
+                        .minimumHitTarget(target = Modifier.rowClickable(role = Role.Button) { scriptOpen = true }),
+                    style = OpenCodeTextStyles.footnote.copy(fontWeight = FontWeight.Medium),
+                    color = OpenCodeTheme.colors.secondaryText,
+                    maxLines = 1,
+                )
+            }
+        }
+        if (scriptOpen && script != null) ScriptSheet(entry, "${row.id}:script:${script.id}", script.call) { scriptOpen = false }
+        Column(Modifier.padding(top = TranscriptMetrics.compact), verticalArrangement = Arrangement.spacedBy(TranscriptMetrics.clustered)) {
+            val headerDetail = if (bodies.size == 1 && detailFits) row.detail else null
+            for ((id, call) in bodies) ToolBody(entry, id, call, headerDetail)
+        }
+    }
+}
+
+@Composable
 private fun InlineRowDisclosure(
     entry: TranscriptEntry,
     row: InlineToolRow,
     bodies: List<Pair<String, OpenCodeToolCall>>,
-    startsExpanded: Boolean? = null,
 ) {
     val disclosure = LocalTranscriptRowContext.current.disclosure
-    val startsOpen = startsExpanded ?: row.startsOpen(disclosure.verbosity)
+    val startsOpen = row.startsOpen(disclosure.verbosity)
     val expanded = disclosure.isOpen(Kind, row.id, startsOpen)
     val toggle = { disclosure.toggle(Kind, row.id, entry.id, crossFades = true, startsOpen = startsOpen) }
     val failedLabel = stringResource(R.string.transcript_tool_failed)

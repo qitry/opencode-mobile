@@ -3,7 +3,6 @@ package ai.opencode.feature.settings.connection
 import ai.opencode.server.HostAddress
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.friendlyName
-import ai.opencode.server.friendlyServerName
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
@@ -392,9 +391,8 @@ object ConnectionTrace {
 }
 
 /**
- * What the card calls the server: the name the user gave it, else the machine's name from a
- * tailnet or Bonjour address, else the machine's name a reverse lookup of its IP found (MagicDNS
- * answers for a tailnet IP), else its friendly name (“Server” and the last part of an unnamed IP).
+ * What the card calls the server: the persisted name, else the fixed localized fallback. Never
+ * a random or address-derived name.
  */
 object ServerCardName {
     fun name(server: OpenCodeServer, resolved: String?): String {

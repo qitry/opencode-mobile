@@ -203,7 +203,7 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
                 return null
             }
 
-        /** Placeholder for the Name field: a stable CamelCase fallback once typed, or "Optional". */
+        /** Placeholder for the Name field: the server's fixed fallback name once typed, or "Optional". */
         val credentialNamePrompt: String
             get() {
                 val address = withDefaultScheme(serverURL.trim())

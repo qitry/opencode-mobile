@@ -389,7 +389,7 @@ fun HomeDrawer(
                 opaque = highContrast,
                 safeTop = insetTop,
                 scrollState = viewState.headerScroll,
-                background = if (highContrast) colors.canvas else colors.drawerGlassTint,
+                background = if (highContrast) colors.canvas else colors.canvas.copy(alpha = 0.20f),
                 modifier = Modifier.matchParentSize(),
             )
             Column(
@@ -425,15 +425,15 @@ fun HomeDrawer(
                         )
                     }
                 }
-                Row(
+                Column(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = DrawerMetrics.rowEdge)
-                        .padding(top = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(top = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    UsageInsightsEntryRow(onClick = openUsageInsights, modifier = Modifier.weight(1f))
-                    ServerInfoEntryRow(server = current, onClick = openServerInfo, modifier = Modifier.weight(1f))
+                    UsageInsightsEntryRow(onClick = openUsageInsights)
+                    ServerInfoEntryRow(server = current, onClick = openServerInfo)
                 }
             }
         }
@@ -487,7 +487,7 @@ fun HomeDrawer(
                 opaque = hardBottomEdge,
                 reach = controlsReach,
                 insetBottom = insetBottom,
-                background = if (hardBottomEdge) colors.canvas else colors.drawerGlassTint,
+                background = if (hardBottomEdge) colors.canvas else colors.canvas.copy(alpha = 0.20f),
                 modifier = Modifier.matchParentSize(),
             )
             Column(

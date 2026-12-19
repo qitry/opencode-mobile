@@ -17,12 +17,10 @@ import ai.opencode.core.ui.OpenCodeTopBarBackButton
 import ai.opencode.core.ui.ProviderIcon
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.appFormattingLocale
-import ai.opencode.core.ui.openCodeGlassBlur
 import ai.opencode.feature.drawer.R
 import ai.opencode.feature.drawer.motion.DrawerTimestamp
 import ai.opencode.feature.drawer.style.DrawerMetrics
 import ai.opencode.feature.drawer.style.DrawerPinnedEntryRow
-import ai.opencode.feature.drawer.style.drawerGlassTint
 import ai.opencode.server.OpenCodeServer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -59,7 +57,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -112,7 +109,7 @@ internal fun UsageInsightsPage(
     Column(
         modifier
             .fillMaxSize()
-            .openCodeGlassBlur(shape = RectangleShape, tint = colors.drawerGlassTint, blurRadius = 28.dp),
+            .background(colors.canvas),
     ) {
         OpenCodeTopBar(
             title = {
@@ -142,7 +139,7 @@ internal fun UsageInsightsPage(
                     )
                 }
             },
-            containerColor = Color.Transparent,
+            containerColor = colors.canvas,
         )
         if (state.isLoading && snapshot != null) {
             LoadingBar(state.progress, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
@@ -157,7 +154,7 @@ internal fun UsageInsightsPage(
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp)
-                    .padding(top = 4.dp, bottom = 24.dp),
+                    .padding(top = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 when {

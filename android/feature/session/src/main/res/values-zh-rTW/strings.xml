@@ -336,4 +336,13 @@
     <string name="session_context_cache_write">快取寫入</string>
     <string name="session_context_free">空閒</string>
     <string name="session_context_thinking_level">思考強度</string>
+    <string name="session_context_usage_title">上下文使用量</string>
+    <string name="session_context_breakdown_title">Token 分布</string>
+    <string name="session_context_used">已使用</string>
+    <string name="session_context_limit">上下文上限</string>
+    <string name="session_context_remaining">剩餘</string>
+    <string name="session_context_tokens_value">%1$s 詞元</string>
+    <string name="session_context_value_with_percent">%1$s · %2$d%%</string>
+    <string name="session_context_total_note">總計 = 輸入 + 快取讀取 + 快取寫入 + 輸出 + 推理</string>
+    <string name="session_context_details_unavailable">此工作階段暫時沒有可用的上下文使用量資料。</string>
 </resources>

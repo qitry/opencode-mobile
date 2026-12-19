@@ -257,14 +257,11 @@ data class InlineToolRow(
          */
         fun directRows(rows: List<InlineToolRow>): List<InlineToolRow>? {
             val toolRows = rows.filter { it.kind !is Kind.Notice }
-            val toolCalls = toolRows.sumOf { row ->
-                when (val kind = row.kind) {
-                    is Kind.Tool -> 1
-                    is Kind.Reads -> kind.calls.size
-                    is Kind.Notice -> 0
-                }
+            val singleTool = toolRows.size == 1 && when (val kind = toolRows.single().kind) {
+                is Kind.Tool -> true
+                is Kind.Reads -> kind.calls.size == 1
+                is Kind.Notice -> false
             }
-            val singleTool = toolRows.size == 1 && toolCalls == 1
             val loneNotice = rows.size == 1 && rows.single().kind is Kind.Notice
             return if (singleTool || loneNotice) rows else null
         }

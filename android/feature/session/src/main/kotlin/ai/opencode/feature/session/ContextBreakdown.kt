@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.text.NumberFormat
 import java.util.Locale
 
 /**
@@ -71,13 +72,19 @@ internal fun ContextBreakdown(
     val reasoningLabel = stringResource(R.string.session_context_reasoning)
     val freeLabel = stringResource(R.string.session_context_free)
 
-    val rawTotal = input + cacheRead + cacheWrite + output + reasoning
-    val shownInput = if (rawTotal <= 0 && tokens != null && tokens > 0) tokens else input
-    val used = tokens ?: 0
-    val free = if (limit != null && limit > used) limit - used else 0
-    val breakdownTotal = shownInput + cacheRead + cacheWrite + output + reasoning + free
+    val amounts = contextBreakdownAmounts(
+        tokens = tokens,
+        limit = limit,
+        input = input,
+        output = output,
+        reasoning = reasoning,
+        cacheRead = cacheRead,
+        cacheWrite = cacheWrite,
+    )
+    val free = amounts.free ?: 0
+    val breakdownTotal = amounts.input + cacheRead + cacheWrite + output + reasoning + free
     val segments = buildList {
-        if (shownInput > 0) add(ContextSegment(inputLabel, shownInput, ContextSegmentColors.input))
+        if (amounts.input > 0) add(ContextSegment(inputLabel, amounts.input, ContextSegmentColors.input))
         if (cacheRead > 0) add(ContextSegment(cacheReadLabel, cacheRead, ContextSegmentColors.cacheRead))
         if (cacheWrite > 0) add(ContextSegment(cacheWriteLabel, cacheWrite, ContextSegmentColors.cacheWrite))
         if (output > 0) add(ContextSegment(outputLabel, output, ContextSegmentColors.output))
@@ -145,7 +152,42 @@ internal fun ContextBreakdown(
 
 private data class ContextSegment(val label: String, val value: Int, val color: Color)
 
-private object ContextSegmentColors {
+internal data class ContextBreakdownAmounts(
+    val input: Int,
+    val cacheRead: Int,
+    val cacheWrite: Int,
+    val output: Int,
+    val reasoning: Int,
+    val free: Int?,
+)
+
+internal fun contextBreakdownAmounts(
+    tokens: Int?,
+    limit: Int?,
+    input: Int,
+    output: Int,
+    reasoning: Int,
+    cacheRead: Int,
+    cacheWrite: Int,
+): ContextBreakdownAmounts {
+    val rawTotal = input + cacheRead + cacheWrite + output + reasoning
+    val shownInput = if (rawTotal <= 0 && tokens != null && tokens > 0) tokens else input
+    val free = if (limit != null && limit > 0) {
+        val used = tokens ?: 0
+        if (limit > used) limit - used else 0
+    } else {
+        null
+    }
+    return ContextBreakdownAmounts(shownInput, cacheRead, cacheWrite, output, reasoning, free)
+}
+
+internal fun contextPercent(value: Int, limit: Int?): Int? =
+    if (limit != null && limit > 0) SessionContextRing.percent(value.toDouble() / limit.toDouble()) else null
+
+internal fun exactTokenCount(value: Int, locale: Locale = appFormattingLocale()): String =
+    NumberFormat.getIntegerInstance(locale).format(value.toLong())
+
+internal object ContextSegmentColors {
     val input = Color(0xFF3B82F6)
     val cacheRead = Color(0xFF14B8A6)
     val cacheWrite = Color(0xFF8B5CF6)

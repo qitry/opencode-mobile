@@ -93,12 +93,15 @@ internal fun SessionComposerEnv.ComposerLeadingControls(expanded: Boolean) {
     val morph = LocalComposerKeyboardMorph.current
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(LeadingControlGap),
+        horizontalArrangement = Arrangement.spacedBy(LeadingControlGap, Alignment.Start),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AttachmentButton()
         val chips = @Composable {
-            Row(horizontalArrangement = Arrangement.spacedBy(LeadingControlGap), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(LeadingControlGap, Alignment.Start),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 // The composer survives a server switch; the new detail needs its own chip mount to request agents.
                 if (agentSelection) key(s.taskIdentity) { AgentButton() }
                 ModelButton(enabled = expanded)
@@ -178,6 +181,7 @@ private fun SessionComposerEnv.ModelButton(enabled: Boolean) {
             onDismissRequest = { close() },
             modifier = Modifier.matchParentSize(),
             maxHeight = 420.dp,
+            scrollable = false,
         ) {
             OnePickerMenu(
                 state = picker,

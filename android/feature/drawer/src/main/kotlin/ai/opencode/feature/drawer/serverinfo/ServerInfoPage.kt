@@ -17,11 +17,9 @@ import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.OpenCodeTopBar
 import ai.opencode.core.ui.OpenCodeTopBarBackButton
 import ai.opencode.core.ui.SFSymbol
-import ai.opencode.core.ui.openCodeGlassBlur
 import ai.opencode.core.ui.openCodeHairline
 import ai.opencode.feature.drawer.R
 import ai.opencode.feature.drawer.style.DrawerPinnedEntryRow
-import ai.opencode.feature.drawer.style.drawerGlassTint
 import ai.opencode.feature.settings.serverdetails.ServerDetailsFeature
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.friendlyName
@@ -59,8 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -84,7 +80,7 @@ internal fun ServerInfoEntryRow(server: OpenCodeServer, onClick: () -> Unit, mod
     )
 }
 
-/** Server Info as a full-screen glass page: connection details, MCP servers, accounts and skills. */
+/** Server Info as a full-screen page: connection details, MCP servers, accounts and skills. */
 @Composable
 internal fun ServerInfoPage(
     server: OpenCodeServer,
@@ -107,7 +103,7 @@ internal fun ServerInfoPage(
     Column(
         modifier
             .fillMaxSize()
-            .openCodeGlassBlur(shape = RectangleShape, tint = colors.drawerGlassTint, blurRadius = 28.dp),
+            .background(colors.canvas),
     ) {
         OpenCodeTopBar(
             title = {
@@ -127,7 +123,7 @@ internal fun ServerInfoPage(
                     modifier = Modifier.testTag("server-info-refresh"),
                 )
             },
-            containerColor = Color.Transparent,
+            containerColor = colors.canvas,
         )
         Box(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -139,7 +135,7 @@ internal fun ServerInfoPage(
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp)
-                    .padding(top = 4.dp, bottom = 24.dp),
+                    .padding(top = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 when {

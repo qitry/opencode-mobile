@@ -121,9 +121,9 @@ data class OpenCodeServer(
             return chosen.ifEmpty { defaultName }
         }
 
-    /** A stable CamelCase fallback for an unnamed server; never derived from its address. */
+    /** A fixed localized fallback for an unnamed server; never random or derived from its address. */
     val defaultName: String
-        get() = randomServerName(random = kotlin.random.Random(persistenceID.hashCode()))
+        get() = localized(R.string.server_friendly_name_fallback)
 
     /** Adds this server's custom headers, then its credentials: the password always supplies `Authorization`. */
     fun authorize(request: Request.Builder): Request.Builder {

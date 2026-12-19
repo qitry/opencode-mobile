@@ -45,6 +45,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -170,6 +171,8 @@ fun OpenCodeBottomSheet(
             modifier,
             sheetState,
             shape = OpenCodeShape.sheetTop,
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
             dragHandle = dragHandle,
             content = content,
         )
@@ -234,6 +237,7 @@ private fun InWindowSheet(
                 onDismissRequest = onDismissRequest,
                 maxWidth = sheetPane?.columnWidth ?: BottomSheetDefaults.SheetMaxWidth,
                 shape = OpenCodeShape.sheetTop,
+                containerColor = Color.Transparent,
                 dragHandle = dragHandle,
                 contentWindowInsets = { BottomSheetDefaults.modalWindowInsets },
                 tonalElevation = 0.dp,

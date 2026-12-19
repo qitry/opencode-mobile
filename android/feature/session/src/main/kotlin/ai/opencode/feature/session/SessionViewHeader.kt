@@ -17,12 +17,10 @@ import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeIconSize
 import ai.opencode.core.ui.OpenCodeMenuDivider
 import ai.opencode.core.ui.OpenCodeMenuItem
-import ai.opencode.core.ui.OpenCodeSurfaces
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.accessibilityFocusRequest
 import ai.opencode.core.ui.accessibilityFocusTarget
-import ai.opencode.core.ui.openCodeGlassBlur
 import ai.opencode.core.ui.openCodeTapTarget
 import ai.opencode.core.ui.rememberAccessibilityFocusRequest
 import ai.opencode.feature.composer.EscapeHandler
@@ -71,7 +69,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -92,10 +89,11 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.max
 
 // The header row (drawer or Back, the title capsule, Back to main session and the … session menu),
-// and the session menu's items. The header's controls are glass circles; the … menu is a glass
-// menu that runs the Session sheet's actions without opening it (`Action.SessionMenu`).
+// and the session menu's items. The header's controls are transparent icon buttons over the
+// header blur; the … menu is a glass menu that runs the Session sheet's actions without opening
+// it (`Action.SessionMenu`).
 
-/** The header's controls: the 44 pt glass circle, as a 48 dp circle (the minimum target). */
+/** The header's controls: the 44 pt face, as a 48 dp target (the minimum). */
 internal val headerButtonSize: Dp = max(HeaderBlurTunables.buttonSize.value, 48f).dp
 
 /** The AX sizes start at about 1.65× body. */
@@ -240,7 +238,7 @@ private const val CATCH_UP_COMPOSER_INSET = 12f
 /** Material 3's small top app bar height. */
 private val TOP_APP_BAR_HEIGHT = 64.dp
 
-/** A pushed subagent's way back to its parent, where the drawer button is on the root session: the same circle. */
+/** A pushed subagent's way back to its parent, where the drawer button is on the root session: the same icon button. */
 @Composable
 private fun BackControl(onBack: () -> Unit) {
     GlassHeaderButton(
@@ -264,21 +262,10 @@ private fun GlassHeaderButton(
     modifier: Modifier = Modifier,
 ) {
     val interactions = remember { MutableInteractionSource() }
-    val colors = OpenCodeTheme.colors
-    val shape = CircleShape
-    val tint = OpenCodeSurfaces.color.copy(
-        alpha = when {
-            colors.highContrast -> 0.92f
-            colors.isDark -> 0.55f
-            else -> 0.68f
-        },
-    )
     Box(
         modifier
             .size(headerButtonSize)
-            .shadow(OpenCodeSurfaces.raisedShadow, shape, clip = false)
-            .clip(shape)
-            .openCodeGlassBlur(shape = shape, tint = tint, hairline = true)
+            .clip(CircleShape)
             .clickable(
                 interactionSource = interactions,
                 indication = LocalIndication.current,

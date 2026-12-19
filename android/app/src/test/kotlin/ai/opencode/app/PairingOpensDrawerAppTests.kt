@@ -46,7 +46,7 @@ class PairingOpensDrawerAppTests {
     private lateinit var effects: CoroutineScope
 
     private val link = "http://10.0.10.26:4196/auth/connect/abc"
-    private val paired = OpenCodeServer(url = "http://10.0.10.26:4196", username = "opencode", password = "1790000000.sig")
+    private val paired = OpenCodeServer(url = "http://10.0.10.26:4196", username = "opencode", name = "Fixture", password = "1790000000.sig")
 
     /** A computer saved before, sharing no address: the paired one is new, but not the install's first. */
     private val elsewhere = OpenCodeServer(url = "http://10.0.0.9:4096", username = "opencode", password = "c")

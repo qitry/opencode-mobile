@@ -989,7 +989,7 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
     private fun pairingRedeemed(state: State, action: Action.PairingRedeemed): Reduced<State, Action> {
         val attempt = state.connectionAttempt
         if (attempt?.id != action.attemptID || state.connection != State.Connection.Pairing) return Reduced(state)
-        val server = action.result.getOrElse { error ->
+        val redeemed = action.result.getOrElse { error ->
             val clientError = error as? OpenCodeClientError ?: OpenCodeClientError(OpenCodeClientError.UNREACHABLE_MESSAGE)
             return Reduced(
                 state.copy(
@@ -998,6 +998,7 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
                 ),
             )
         }
+        val server = redeemed.withPairingName(state.knownServers)
         val history = shared(SharedKeys.installHistory).value
         val arrival = PairingArrival.of(server, state.knownServers, history)
         val recorded = if (state.resonance.isShowing) state.copy(resonanceRetryArrival = arrival) else state

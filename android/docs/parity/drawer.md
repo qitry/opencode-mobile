@@ -161,3 +161,8 @@ and `TestStore` follows TCA (drops cancelled effects' sends, `skipInFlightEffect
 `finish`, effects inherit the sender's context).
 
 Total: 554 drawer tests (Gradle), all passing.
+
+## Android divergence (round 2 visual/behavior refactor)
+
+- Drawer tunables tightened (`rowHeight` 40, `cornerRadius` 10, smaller section gaps).
+- Pinned Usage Insights row at the drawer top opens a full drawer page (`HomeViewState.showsUsageInsights`, predictive back) with the self-contained `UsageInsightsFeature`: paginates all root and archived sessions (100 per page, max 100 pages; archived limit 100), exports each session JSON (concurrency 5) with transcript fallback, caches per session `updatedAt` in `usage-insights-cache.json`, and aggregates totals, cost, models, 14-day trend and recent sessions.

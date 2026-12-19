@@ -52,7 +52,7 @@ class FirstComputerPairingTests {
     private lateinit var effects: CoroutineScope
 
     private val link = "http://10.0.10.26:4196/auth/connect/abc"
-    private val paired = OpenCodeServer(url = "http://10.0.10.26:4196", username = "opencode", password = "1790000000.sig")
+    private val paired = OpenCodeServer(url = "http://10.0.10.26:4196", username = "opencode", name = "Fixture", password = "1790000000.sig")
     private val unredeemed: OpenCodeServer get() = OpenCodeServer(url = paired.url, username = "opencode", password = "")
 
     private fun session(id: String, directory: String, updated: Long) = OpenCodeSession(

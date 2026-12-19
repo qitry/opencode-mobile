@@ -105,3 +105,8 @@ compares with the JSON `:server`'s internal `promptBody` writes; the app's `cont
 Production bugs the ported tests found: none.
 
 Total: 119 `:feature:system` tests, all passing (`./gradlew :feature:system:testDebugUnitTest`).
+
+## Android divergence (round 2 behavior refactor)
+
+- Session run notification no longer shows a chronometer/timer; it shows the run status, step and outcome text.
+- A `dataSync` foreground service (`SessionRunForegroundService`, manifest permissions `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_DATA_SYNC`) keeps active runs tracked while the app is backgrounded, polls every 5 s when not foreground, persists minimal run state, and stops when settled. Tracking is always on (the experimental gate was removed) and starts on any active-session transition.

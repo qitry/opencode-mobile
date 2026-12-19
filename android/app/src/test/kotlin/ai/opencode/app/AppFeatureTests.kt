@@ -442,7 +442,7 @@ class AppFeatureTests {
         val link = OpenCodePairingLink(origin = "http://100.64.0.3:4096", code = "abc", alternateOrigins = listOf("http://192.168.1.10:4096"))
         // The LAN address redeemed the code even though the tailnet one is listed first.
         val paired = OpenCodeServer(
-            url = "http://192.168.1.10:4096", username = "opencode", password = "1790000000.sig",
+            url = "http://192.168.1.10:4096", username = "opencode", name = "Fixture", password = "1790000000.sig",
             alternateURLs = listOf("http://100.64.0.3:4096"),
         )
         val store = store(
@@ -489,7 +489,7 @@ class AppFeatureTests {
     fun pairingLinkRedeemsATokenThenConnects() = runTest {
         val link = OpenCodePairingLink(origin = "http://10.0.10.26:4196", code = "abc")
         val paired = OpenCodeServer(
-            url = link.origin, username = "opencode", password = "1790000000.sig",
+            url = link.origin, username = "opencode", name = "Fixture", password = "1790000000.sig",
             alternateURLs = listOf("http://100.84.220.87:4196"),
         )
         val store = store(

@@ -160,3 +160,9 @@ Total (`./gradlew :feature:transcript:testDebugUnitTest`): 230 tests, 1 skipped 
 Bugs the ported tests found, fixed: inline code drawn at body size instead of `.subheadline`
 (`inlineCodeInHeadingsUses…`); bare URLs not linked like Foundation's Markdown (InlineLinkIcons);
 German stamps writing “08:24” for iOS's “8:24” (`followsTheLocale`).
+
+## Android divergence (round 2 visual/behavior refactor)
+
+- Reply footer: `ReplyEnd` aggregates `AssistantMarkdown.usage` (`outputTokens`/`durationMillis`) across the turn; `ReplyActions` shows output tok/s (one decimal, tnum) right of Copy with an accessibility description.
+- Thoughts: reasoning is a separate `TranscriptEntry.ThoughtGroup` rendered as `ThoughtCard`s (default expanded, 220 dp capped vertical scroll, Show Full Thought/Show Less, header collapse/expand) instead of being merged into tool rows.
+- Markdown/streaming: per-word reveal stagger with a 6 dp rise, streaming tail caret and code highlight, code-block language labels, task list and `+` bullets, blockquote band, table right-aligned tnum, underlined links, and 360 dp max image height.

@@ -174,3 +174,8 @@ so it never saw a call take the audio (a hold could outlive a call starting, and
 audio a call held); `PlusPhotoLibrary.displayScale` crashed without system `Resources` (now falls back to 3×,
 iOS's last resort); a stopped recording's mic was stopped twice when a newer press finalized it and its late cancel discarded it (`LiveDictation` `Recording.stopCapture` now stops it once). `LocationClient.prefetchCompactSnapshot` waited for a snapshot that ignored cancellation, so a hung map held the card on “Finding Location…” past the 1.2 s limit (iOS runs it in its own task behind `MapSnapshotGate`; it now runs in its own job and is cancelled at the limit). Refactors for testability, behaviour unchanged: `RequestPanelFit.stack` (pure squeeze),
 `InlinePhotoSelection` generic over its picked item.
+
+## Android divergence (round 2 visual/behavior refactor)
+
+- Model picker: thinking-level UI removed from the chip and rows (handled by the session's context button popup); `OnePickerTunables` uses `COMPACT_HEIGHT` 390, `ROW_HEIGHT` 44 and `RECENTS` 2; chip background is a subtle neutral rounded fill.
+- Agent picker: chip background rounded neutral; menu rows use compact `OpenCodeMenuItem`.

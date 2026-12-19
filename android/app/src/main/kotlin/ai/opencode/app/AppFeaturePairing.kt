@@ -145,10 +145,7 @@ internal fun beginPairing(link: OpenCodePairingLink, state: AppFeature.State): R
 internal fun redeem(link: OpenCodePairingLink, state: AppFeature.State): Reduced<AppFeature.State, AppFeature.Action> {
     val normalized = link.normalizedForRedemption
     val generation = state.connectionGeneration + 1
-    val server = normalized.server.let { paired ->
-        if (paired.name.isNullOrBlank()) paired.copy(name = randomServerName(among = state.knownServers)) else paired
-    }
-    val attempt = AppFeature.ConnectionAttempt(id = generation, server = server)
+    val attempt = AppFeature.ConnectionAttempt(id = generation, server = normalized.server)
     var recorded = state
     if (state.resonance.isShowing) {
         recorded = state.copy(
@@ -177,6 +174,10 @@ internal fun redeem(link: OpenCodePairingLink, state: AppFeature.State): Reduced
         }.cancellable(AppFeature.CancelID.Health, cancelInFlight = true),
     )
 }
+
+/** A newly paired server without a name gets a friendly CamelCase one, unique among saved servers. */
+internal fun OpenCodeServer.withPairingName(among: List<OpenCodeServer>): OpenCodeServer =
+    if (name.isNullOrBlank()) copy(name = randomServerName(among = among)) else this
 
 internal val invalidPairingCodeMessage: String
     get() = localized(R.string.app_pairing_invalid_code)

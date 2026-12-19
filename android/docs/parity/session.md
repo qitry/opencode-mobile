@@ -183,3 +183,10 @@ their synchronous parts run immediately), caller context, dropped sends from can
 action's synchronous `Effect.send`s before other effect output (TCA's order). It still reduces
 received actions when asked rather than as they arrive (TCA reduces them on arrival); a few tests
 call `skipReceivedActions()`/`settle()` before moving a clock or opening a gate for that reason.
+
+## Android divergence (round 2 visual/behavior refactor)
+
+- Header: `SessionHeaderBackdrop` draws a Haze progressive vertical blur band (24 dp radius, full at the status bar fading to none at `safeTop + header + 8 dp`) over the transcript's existing haze source, with a canvas scrim and an opaque canvas fallback under high contrast; header controls sit on transparent canvas.
+- Context: composer `ContextUsageButton` is a 32 dp ring (48 dp target, 9 sp tnum) opening a 260 dp popup with a segmented token breakdown (input/cache read/cache write/output/reasoning/free) and a thinking-level drag slider (snap stops, TalkBack progress). Thinking level is chosen only here; `OnePickerChip`/`OnePickerListView` no longer show level words, sliders or row level menus, and the model panel is 390 dp compact with 44 dp rows and 2 recents. Agent and model chips have subtle rounded neutral backgrounds.
+- Menus: session, export, attachment, draft project, server pill and session sheet menus use compact `OpenCodeMenuItem` rows (40 dp, 12 dp horizontal padding, 18 dp icons, 10 dp gap, 4 dp container padding).
+- Pairing: server links without a name get a random CamelCase friendly name (`OpenCodeServerName.kt`), unique among saved servers.

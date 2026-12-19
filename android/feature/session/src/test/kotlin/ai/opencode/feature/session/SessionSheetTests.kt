@@ -361,6 +361,7 @@ class SessionSheetTests {
             store.receive(Action.RefreshResponse::class) {
                 it.copy(
                     refresh = null,
+                    items = settledItems,
                     contextUsage = OpenCodeContextUsage(tokens = 7_500, model = model, input = 6_000, output = 800, reasoning = 200, cacheRead = 500, cacheWrite = 0),
                     contextNeedsRead = false,
                 )

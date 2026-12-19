@@ -29,6 +29,7 @@ import ai.opencode.server.model.OpenCodeContextUsage
 import ai.opencode.server.model.OpenCodeExportFormat
 import ai.opencode.server.model.OpenCodeModel
 import ai.opencode.server.model.OpenCodeModelCatalog
+import ai.opencode.server.model.OpenCodeMessageUsage
 import ai.opencode.server.model.OpenCodeModelRef
 import ai.opencode.server.model.OpenCodePendingInput
 import ai.opencode.server.model.OpenCodePendingRequests
@@ -266,22 +267,22 @@ class SessionSheetTests {
             val completedCompaction = OpenCodeCompaction(status = OpenCodeCompaction.Status.Completed, isProvider = false)
             val openItems = listOf(
                 OpenCodeTranscriptItem.UserText(id = "msg_u1", text = "Hello"),
-                OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a1-text-0", text = "First reply"),
+                OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a1-text-0", text = "First reply", usage = OpenCodeMessageUsage(250)),
                 OpenCodeTranscriptItem.Compaction(id = "msg_c_pending", info = runningCompaction),
             )
             val compactedItems = listOf(
                 OpenCodeTranscriptItem.UserText(id = "msg_u1", text = "Hello"),
-                OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a1-text-0", text = "First reply"),
+                OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a1-text-0", text = "First reply", usage = OpenCodeMessageUsage(250)),
                 OpenCodeTranscriptItem.Compaction(id = "msg_c_done", info = completedCompaction),
             )
             val settledItems = listOf(
                 OpenCodeTranscriptItem.UserText(id = "msg_u1", text = "Hello"),
-                OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a1-text-0", text = "First reply"),
+                OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a1-text-0", text = "First reply", usage = OpenCodeMessageUsage(250)),
                 OpenCodeTranscriptItem.Compaction(id = "msg_c_done", info = completedCompaction),
-                OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a2-text-0", text = "After compaction"),
+                OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a2-text-0", text = "After compaction", usage = OpenCodeMessageUsage(600)),
             )
             val inconclusiveItems = settledItems +
-                listOf(OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a_pos9-text-0", text = "Ninth reply")) +
+                listOf(OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a_pos9-text-0", text = "Ninth reply", usage = OpenCodeMessageUsage(990))) +
                 (8 downTo 1).map { OpenCodeTranscriptItem.UserText(id = "msg_u_$it", text = "User $it") }
 
             // 1. Page refresh derives context usage from the single `initialFetchLimit`

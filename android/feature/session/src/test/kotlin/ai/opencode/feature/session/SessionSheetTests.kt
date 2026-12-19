@@ -353,7 +353,11 @@ class SessionSheetTests {
                 it.copy(nextRefreshID = 3, refresh = State.Refresh(id = 3, reason = RefreshReason.Settlement(messageID = "msg_a2")))
             }
             store.receive(Action.RefreshResponse::class) {
-                it.copy(refresh = null, contextUsage = OpenCodeContextUsage(tokens = 7_500, model = model), contextNeedsRead = false)
+                it.copy(
+                    refresh = null,
+                    contextUsage = OpenCodeContextUsage(tokens = 7_500, model = model, input = 6_000, output = 800, reasoning = 200, cacheRead = 500, cacheWrite = 0),
+                    contextNeedsRead = false,
+                )
             }
             store.receive(Action.AcceptedTranscriptUpdated(session.id, settledItems))
             assertEquals(1, fixture.requests.count { it.path == "/api/session/ses_sheet/message/msg_a2" })
@@ -369,7 +373,10 @@ class SessionSheetTests {
             }
             store.receive(Action.RefreshResponse::class) { it.copy(refresh = null, items = inconclusiveItems) }
             store.receive(Action.AcceptedTranscriptUpdated(session.id, inconclusiveItems))
-            assertEquals(OpenCodeContextUsage(tokens = 7_500, model = model), store.state.contextUsage)
+            assertEquals(
+                OpenCodeContextUsage(tokens = 7_500, model = model, input = 6_000, output = 800, reasoning = 200, cacheRead = 500, cacheWrite = 0),
+                store.state.contextUsage,
+            )
         } finally {
             fixture.close()
         }

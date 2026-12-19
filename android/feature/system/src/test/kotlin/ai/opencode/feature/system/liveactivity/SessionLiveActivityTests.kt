@@ -286,7 +286,7 @@ class SessionLiveActivityTests {
         val stopped = poller(active = false, items = abortedItems).poll(runAttributes, working(), sawActive = true)
         assertEquals(SessionRunPoll.End(sawActive = true), stopped)
 
-        val unknown = poller().poll(runAttributes, working(), sawActive = false)
+        val unknown = poller(active = false).poll(runAttributes, working(), sawActive = false)
         assertEquals(SessionRunPoll.Unchanged(sawActive = false), unknown)
 
         val failedRequest = poller(failGetSession = true).poll(runAttributes, working(), sawActive = false)

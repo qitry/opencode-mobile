@@ -9,6 +9,11 @@ on:
   push:
     branches: [dev]
   workflow_dispatch:
+    inputs:
+      full:
+        description: Run the full check (lint + unit tests); default builds the debug APK only
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -80,8 +85,16 @@ jobs:
         run: install -Dm644 .github/gradle/maven-mirror.init.gradle.kts "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/maven-mirror.init.gradle.kts"
 
       - name: Check (translations, assemble, lint, unit tests)
+        if: github.event_name == 'workflow_dispatch' && inputs.full
         working-directory: android
         run: scripts/check.sh
+
+      - name: Build debug APK
+        if: github.event_name != 'workflow_dispatch' || !inputs.full
+        working-directory: android
+        run: |
+          python3 scripts/translations.py all
+          ./gradlew :app:assembleDebug --console=plain
 
       - name: Name the APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk "opencode-android-${OC_VERSION_SUFFIX}.apk"

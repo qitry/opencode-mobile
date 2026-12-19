@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
@@ -26,10 +24,10 @@ private val HEADER_BLUR_TAIL = 8.dp
 
 /**
  * The progressive-blur band behind the session header: full blur through the status bar, fading
- * to none at the bottom of the band, with a canvas scrim over it for legibility.
+ * to none at the bottom of the band. Pure blur, with no colour overlay or scrim.
  *
  * It takes no touches and is hidden from TalkBack. When transparency is reduced (high contrast),
- * an opaque canvas band replaces the blur and scrim.
+ * an opaque canvas band replaces the blur.
  *
  * @param hazeState the transcript's haze source.
  * @param header the header row's height below [safeTop] (dp).
@@ -70,18 +68,5 @@ fun SessionHeaderBackdrop(
         }
     }
     val input = remember(hazeState) { HazeInput.Sources(hazeState) }
-    val scrim = remember(canvas, colors.isDark) {
-        val top = if (colors.isDark) 0.68f else 0.78f
-        val mid = if (colors.isDark) 0.38f else 0.48f
-        Brush.verticalGradient(
-            0f to canvas.copy(alpha = top),
-            0.6f to canvas.copy(alpha = mid),
-            1f to canvas.copy(alpha = 0f),
-        )
-    }
-    Box(
-        baseModifier
-            .hazeBlur(input = input, style = blurStyle)
-            .drawBehind { drawRect(brush = scrim) },
-    )
+    Box(baseModifier.hazeBlur(input = input, style = blurStyle))
 }

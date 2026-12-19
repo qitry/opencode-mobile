@@ -8,6 +8,7 @@ import ai.opencode.feature.settings.connection.ConnectionHealth.Link
 import ai.opencode.feature.settings.connection.ConnectionHealth.Outcome
 import ai.opencode.feature.settings.connection.ConnectionHealth.Status
 import ai.opencode.server.OpenCodeServer
+import ai.opencode.server.friendlyName
 import ai.opencode.server.retry.ServerContact
 import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -354,17 +355,20 @@ class ConnectionHealthTests {
     @Test fun theCardNamesTheMachineNotItsAddress() {
         val direct = OpenCodeServer(url = "http://100.101.102.103:4096", username = "opencode", password = "")
         assertEquals("100.101.102.103", ServerCardName.lookupAddress(direct))
-        assertEquals("Server 103", ServerCardName.name(direct, resolved = null))
-        assertEquals("My Mac", ServerCardName.name(direct, resolved = "my-mac"))
+        // An unnamed server uses its stable CamelCase fallback, never its address.
+        assertEquals(direct.friendlyName, ServerCardName.name(direct, resolved = null))
+        assertTrue(ServerCardName.name(direct, resolved = null).all { it.isLetter() })
+        assertEquals(direct.friendlyName, ServerCardName.name(direct, resolved = "my-mac"))
         val loopback = OpenCodeServer(url = "http://127.0.0.1:4117", username = "opencode", password = "")
-        assertEquals("Server 1", ServerCardName.name(loopback, resolved = null))
+        assertEquals(loopback.friendlyName, ServerCardName.name(loopback, resolved = null))
         val named = direct.copy(name = "Work")
         assertEquals("The user's name wins", "Work", ServerCardName.name(named, resolved = "my-mac"))
         val tailnet = OpenCodeServer(
             url = "http://100.101.102.103:4096", username = "opencode", password = "",
             alternateURLs = listOf("https://my-mac.tail1234.ts.net"),
         )
-        assertEquals("My Mac", ServerCardName.name(tailnet, resolved = null))
+        assertEquals(tailnet.friendlyName, ServerCardName.name(tailnet, resolved = null))
+        assertFalse(ServerCardName.name(tailnet, resolved = null).contains("mac", ignoreCase = true))
         val renamedTailnet = tailnet.copy(name = "studio")
         assertEquals("Custom name on renamed server is preserved", "studio", ServerCardName.name(renamedTailnet, resolved = null))
         assertNull(ServerCardName.lookupAddress(OpenCodeServer(url = "https://deadbeef.cafe", username = "", password = "")))

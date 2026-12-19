@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -147,6 +148,7 @@ fun OnePickerListView(
     bottomFooterRow: OnePickerFooterSnapshot?,
     actions: OnePickerListActions,
     modifier: Modifier = Modifier,
+    rowContainerColor: Color? = null,
 ) {
     val listState = rememberLazyListState()
     val pull = rememberOnePickerPullDown(listState, actions)
@@ -197,6 +199,7 @@ fun OnePickerListView(
                 OnePickerRowCell(
                     item = item,
                     actions = actions,
+                    rowContainerColor = rowContainerColor,
                     modifier = if (isSearching) Modifier else Modifier.animateItem(),
                 )
             }
@@ -298,7 +301,12 @@ private fun OnePickerSectionHeader(title: String, isFirst: Boolean) {
 /** Provider mark, name (and provider), favorite badge. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun OnePickerRowCell(item: OnePickerRowItem, actions: OnePickerListActions, modifier: Modifier = Modifier) {
+private fun OnePickerRowCell(
+    item: OnePickerRowItem,
+    actions: OnePickerListActions,
+    rowContainerColor: Color?,
+    modifier: Modifier = Modifier,
+) {
     val removeFavoriteText = stringResource(R.string.composer_model_remove_favorite_action)
     val addFavoriteText = stringResource(R.string.composer_model_add_favorite_action)
     val colors = OpenCodeTheme.colors
@@ -315,7 +323,7 @@ private fun OnePickerRowCell(item: OnePickerRowItem, actions: OnePickerListActio
     val toggleFavorite = { actions.onToggleFavorite(item.model) }
     // A ripple in the row's rounded inset answers the press.
     val highlight = if (item.isCurrent) colors.text.copy(alpha = if (colors.highContrast) 0.16f else if (colors.isDark) 0.10f else 0.07f) else null
-    val panelColor = OnePickerSurfaceDefaults.color
+    val panelColor = rowContainerColor ?: OnePickerSurfaceDefaults.color
 
     FavoriteSwipeBox(
         isFavorite = item.isFavorite,
@@ -386,7 +394,7 @@ private fun OnePickerRowCell(item: OnePickerRowItem, actions: OnePickerListActio
                             tint = if (item.isCurrent) colors.text else colors.secondaryText,
                         )
                         Spacer(Modifier.size(12.dp))
-                        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(
                                 item.shortName,
                                 style = OpenCodeTextStyles.body,
@@ -404,7 +412,11 @@ private fun OnePickerRowCell(item: OnePickerRowItem, actions: OnePickerListActio
                                 OpenCodeIcon(SFSymbol.StarFill, null, size = 11.dp, tint = colors.tertiaryText)
                             }
                         }
-                        Spacer(Modifier.weight(0.0001f))
+                        if (item.isCurrent) {
+                            Box(Modifier.padding(start = 6.dp).size(16.dp), contentAlignment = Alignment.Center) {
+                                OpenCodeIcon(SFSymbol.Checkmark, null, size = 15.dp, tint = colors.accent)
+                            }
+                        }
                     }
                 }
             }

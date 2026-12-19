@@ -179,6 +179,14 @@ internal fun redeem(link: OpenCodePairingLink, state: AppFeature.State): Reduced
 internal fun OpenCodeServer.withPairingName(among: List<OpenCodeServer>): OpenCodeServer =
     if (name.isNullOrBlank()) copy(name = randomServerName(among = among)) else this
 
+/**
+ * A server being connected gets a friendly CamelCase name when blank: an edit keeps the saved
+ * entry's name, a new manual entry gets a fresh random one unique among saved servers.
+ */
+internal fun OpenCodeServer.withConnectionName(among: List<OpenCodeServer>, original: OpenCodeServer? = null): OpenCodeServer =
+    if (!name.isNullOrBlank()) this
+    else copy(name = original?.name?.takeIf { it.isNotBlank() } ?: randomServerName(among = among))
+
 internal val invalidPairingCodeMessage: String
     get() = localized(R.string.app_pairing_invalid_code)
 

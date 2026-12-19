@@ -38,6 +38,18 @@ internal const val USAGE_ARCHIVED_LIMIT = 100
 internal const val USAGE_TRANSCRIPT_LIMIT = 200
 internal const val USAGE_DAYS = 14
 
+/** One model's token counts inside a session. */
+@Serializable
+data class ModelTokenUsage(
+    val input: Long = 0,
+    val output: Long = 0,
+    val reasoning: Long = 0,
+    val cacheRead: Long = 0,
+    val cacheWrite: Long = 0,
+) {
+    val total: Long get() = input + output + reasoning + cacheRead + cacheWrite
+}
+
 /** One session's token counts, cached by the session's [updatedAtMillis]. */
 @Serializable
 data class CachedSessionUsage(
@@ -49,6 +61,8 @@ data class CachedSessionUsage(
     val cacheWrite: Long = 0,
     /** `"providerID|modelID"` → tokens. */
     val byModel: Map<String, Long> = emptyMap(),
+    /** `"providerID|modelID"` → token breakdown for pricing. */
+    val modelTokens: Map<String, ModelTokenUsage> = emptyMap(),
     /** Epoch day (as a string) → tokens. */
     val byDay: Map<String, Long> = emptyMap(),
     /** True when only output tokens were available (the transcript fallback). */
@@ -69,6 +83,8 @@ data class ModelUsage(
     val modelID: String,
     val tokens: Long,
     val sessions: Int,
+    /** False when the catalog has no price for this model. */
+    val priced: Boolean = true,
 )
 
 data class DayUsage(val epochDay: Long, val tokens: Long)
@@ -77,6 +93,7 @@ data class SessionUsageSummary(
     val id: String,
     val title: String,
     val updatedAtMillis: Long,
+    /** The server-reported cost, when configured. */
     val cost: Double?,
     val model: OpenCodeModelRef?,
     val tokens: Long,
@@ -85,6 +102,9 @@ data class SessionUsageSummary(
     val reasoning: Long,
     val cacheRead: Long,
     val cacheWrite: Long,
+    /** Cost estimated from models.dev prices when the server had none. */
+    val estimatedCost: Double? = null,
+    val costEstimated: Boolean = false,
 )
 
 data class UsageSnapshot(
@@ -93,13 +113,20 @@ data class UsageSnapshot(
     val reasoning: Long = 0,
     val cacheRead: Long = 0,
     val cacheWrite: Long = 0,
+    /** Actual server cost plus any estimated cost. */
     val totalCost: Double = 0.0,
+    val totalCostActual: Double = 0.0,
+    val totalCostEstimated: Double = 0.0,
     val sessionCount: Int = 0,
     val models: List<ModelUsage> = emptyList(),
     val days: List<DayUsage> = emptyList(),
     val sessions: List<SessionUsageSummary> = emptyList(),
     val failedSessions: Int = 0,
     val partialSessions: Int = 0,
+    val estimatedSessions: Int = 0,
+    val unpricedSessions: Int = 0,
+    val unknownModels: Int = 0,
+    val pricingAvailable: Boolean = false,
 ) {
     val totalTokens: Long get() = input + output + reasoning + cacheRead + cacheWrite
 
@@ -138,6 +165,8 @@ class UsageInsightsFeature : Reducer<UsageInsightsFeature.State, UsageInsightsFe
             val snapshot: UsageSnapshot,
             val entries: Map<String, CachedSessionUsage>,
             val validKeys: Set<String>,
+            /** A newly fetched models.dev catalog to cache; null keeps the cached one. */
+            val pricing: ModelsDevCatalog? = null,
         ) : Action
         data class LoadFailed(val message: String?) : Action
     }
@@ -172,6 +201,7 @@ class UsageInsightsFeature : Reducer<UsageInsightsFeature.State, UsageInsightsFe
                 Reduced(state)
             } else {
                 writeCache(state.server, action.entries, action.validKeys)
+                action.pricing?.let { shared(ModelsDevPricingCacheKey).set(it) }
                 Reduced(
                     state.copy(
                         phase = Phase.Loaded,
@@ -218,50 +248,57 @@ class UsageInsightsFeature : Reducer<UsageInsightsFeature.State, UsageInsightsFe
         return Reduced(
             state.copy(phase = Phase.Loading, progress = Progress(), errorMessage = null),
             Effect.run<Action> { send ->
-                try {
-                    val sessions = loadAllSessions(client, server)
-                    val prefix = "${server.persistenceID}|"
-                    val cachedForServer = sessions.associate { session ->
-                        val key = prefix + session.id
-                        key to cached[key]?.takeIf { it.updatedAtMillis == session.updatedAt.toEpochMilli() }
-                    }
-                    val pending = if (force) sessions else sessions.filter { cachedForServer[prefix + it.id] == null }
-                    var completed = sessions.size - pending.size
-                    send(Action.LoadProgress(completed, sessions.size))
-                    val fetched = LinkedHashMap<String, CachedSessionUsage>()
-                    var failed = 0
-                    for (chunk in pending.chunked(USAGE_CONCURRENCY)) {
-                        val results = coroutineScope {
-                            chunk.map { session ->
-                                async { session to fetchSessionUsage(client, server, session) }
-                            }.awaitAll()
+                coroutineScope {
+                    val pricingDeferred = async { loadModelsDevPricing(now.toEpochMilli()) }
+                    try {
+                        val sessions = loadAllSessions(client, server)
+                        val prefix = "${server.persistenceID}|"
+                        val cachedForServer = sessions.associate { session ->
+                            val key = prefix + session.id
+                            key to cached[key]?.takeIf { it.updatedAtMillis == session.updatedAt.toEpochMilli() }
                         }
-                        for ((session, usage) in results) {
-                            if (usage == null) {
-                                failed += 1
-                            } else {
-                                fetched[prefix + session.id] = usage
+                        val pending = if (force) sessions else sessions.filter { cachedForServer[prefix + it.id] == null }
+                        var completed = sessions.size - pending.size
+                        send(Action.LoadProgress(completed, sessions.size))
+                        val fetched = LinkedHashMap<String, CachedSessionUsage>()
+                        var failed = 0
+                        for (chunk in pending.chunked(USAGE_CONCURRENCY)) {
+                            val results = coroutineScope {
+                                chunk.map { session ->
+                                    async { session to fetchSessionUsage(client, server, session) }
+                                }.awaitAll()
                             }
-                            completed += 1
-                            send(Action.LoadProgress(completed, sessions.size))
+                            for ((session, usage) in results) {
+                                if (usage == null) {
+                                    failed += 1
+                                } else {
+                                    fetched[prefix + session.id] = usage
+                                }
+                                completed += 1
+                                send(Action.LoadProgress(completed, sessions.size))
+                            }
                         }
+                        val entries = LinkedHashMap<String, CachedSessionUsage>()
+                        for (session in sessions) {
+                            val key = prefix + session.id
+                            val entry = fetched[key] ?: cachedForServer[key]
+                            if (entry != null) entries[key] = entry
+                        }
+                        val pricing = pricingDeferred.await()
+                        val snapshot = aggregateUsage(sessions, entries, prefix, now, failed, pricing = pricing.catalog)
+                        send(Action.LoadFinished(snapshot, fetched, entries.keys, pricing.fresh))
+                    } catch (cancelled: CancellationException) {
+                        pricingDeferred.cancel()
+                        throw cancelled
+                    } catch (error: OpenCodeClientError) {
+                        pricingDeferred.cancel()
+                        AppLog.network.notice { "Usage insights failed: ${error.logSummary}" }
+                        send(Action.LoadFailed(error.message))
+                    } catch (error: Exception) {
+                        pricingDeferred.cancel()
+                        AppLog.network.notice { "Usage insights failed: ${error.javaClass.simpleName}" }
+                        send(Action.LoadFailed(null))
                     }
-                    val entries = LinkedHashMap<String, CachedSessionUsage>()
-                    for (session in sessions) {
-                        val key = prefix + session.id
-                        val entry = fetched[key] ?: cachedForServer[key]
-                        if (entry != null) entries[key] = entry
-                    }
-                    val snapshot = aggregateUsage(sessions, entries, prefix, now, failed)
-                    send(Action.LoadFinished(snapshot, fetched, entries.keys))
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: OpenCodeClientError) {
-                    AppLog.network.notice { "Usage insights failed: ${error.logSummary}" }
-                    send(Action.LoadFailed(error.message))
-                } catch (error: Exception) {
-                    AppLog.network.notice { "Usage insights failed: ${error.javaClass.simpleName}" }
-                    send(Action.LoadFailed(null))
                 }
             }.cancellable(CancelID.Load, cancelInFlight = true),
         )
@@ -331,10 +368,17 @@ private suspend fun fetchTranscriptUsage(
         val day = session.updatedAt.atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay().toString()
         byDay[day] = output
     }
+    val modelTokens = if (output > 0) {
+        val key = modelKey(session.model?.providerID, session.model?.id)
+        mapOf(key to ModelTokenUsage(output = output))
+    } else {
+        emptyMap()
+    }
     return CachedSessionUsage(
         updatedAtMillis = session.updatedAt.toEpochMilli(),
         output = output,
         byModel = byModel,
+        modelTokens = modelTokens,
         byDay = byDay,
         partial = true,
     )
@@ -356,6 +400,7 @@ internal fun parseExportedUsage(
     var cacheRead = 0L
     var cacheWrite = 0L
     val byModel = HashMap<String, Long>()
+    val modelTokens = HashMap<String, ModelTokenUsage>()
     val byDay = HashMap<String, Long>()
     for (element in messages) {
         val message = element as? JsonObject ?: continue
@@ -377,6 +422,14 @@ internal fun parseExportedUsage(
         val model = (message["model"] as? JsonObject)?.let(::modelRef) ?: session.model
         val key = modelKey(model?.providerID, model?.id)
         byModel[key] = (byModel[key] ?: 0L) + total
+        val existing = modelTokens[key] ?: ModelTokenUsage()
+        modelTokens[key] = ModelTokenUsage(
+            input = existing.input + messageInput,
+            output = existing.output + messageOutput,
+            reasoning = existing.reasoning + messageReasoning,
+            cacheRead = existing.cacheRead + messageCacheRead,
+            cacheWrite = existing.cacheWrite + messageCacheWrite,
+        )
         val created = (message["time"] as? JsonObject)?.longValueOrNull("created") ?: fallbackMillis
         val day = Instant.ofEpochMilli(created).atZone(zone).toLocalDate().toEpochDay().toString()
         byDay[day] = (byDay[day] ?: 0L) + total
@@ -389,6 +442,7 @@ internal fun parseExportedUsage(
         cacheRead = cacheRead,
         cacheWrite = cacheWrite,
         byModel = byModel,
+        modelTokens = modelTokens,
         byDay = byDay,
     )
 }
@@ -400,13 +454,17 @@ internal fun aggregateUsage(
     now: Instant,
     failedSessions: Int,
     zone: ZoneId = ZoneId.systemDefault(),
+    pricing: ModelsDevCatalog? = null,
 ): UsageSnapshot {
     var input = 0L
     var output = 0L
     var reasoning = 0L
     var cacheRead = 0L
     var cacheWrite = 0L
-    var totalCost = 0.0
+    var totalCostActual = 0.0
+    var totalCostEstimated = 0.0
+    var estimatedSessions = 0
+    var unpricedSessions = 0
     var partialSessions = 0
     val modelMap = HashMap<String, Long>()
     val modelSessions = HashMap<String, Int>()
@@ -420,8 +478,18 @@ internal fun aggregateUsage(
         cacheRead += entry.cacheRead
         cacheWrite += entry.cacheWrite
         if (entry.partial) partialSessions += 1
-        val cost = session.cost
-        if (cost != null) totalCost += cost
+        val actualCost = session.cost?.takeIf { it > 0.0 }
+        val estimate = if (actualCost == null) estimateSessionCost(entry, session.model, pricing) else null
+        val estimatedCost = estimate?.cost
+        val costEstimated = actualCost == null && estimatedCost != null
+        when {
+            actualCost != null -> totalCostActual += actualCost
+            estimatedCost != null -> {
+                totalCostEstimated += estimatedCost
+                estimatedSessions += 1
+            }
+            entry.total > 0 -> unpricedSessions += 1
+        }
         for ((key, tokens) in entry.byModel) {
             if (tokens <= 0) continue
             modelMap[key] = (modelMap[key] ?: 0L) + tokens
@@ -435,7 +503,7 @@ internal fun aggregateUsage(
             id = session.id,
             title = session.title,
             updatedAtMillis = session.updatedAt.toEpochMilli(),
-            cost = cost,
+            cost = actualCost,
             model = session.model,
             tokens = entry.total,
             input = entry.input,
@@ -443,12 +511,15 @@ internal fun aggregateUsage(
             reasoning = entry.reasoning,
             cacheRead = entry.cacheRead,
             cacheWrite = entry.cacheWrite,
+            estimatedCost = estimatedCost,
+            costEstimated = costEstimated,
         )
     }
     val models = modelMap.map { (key, tokens) ->
         val providerID = key.substringBefore('|').takeIf { it.isNotEmpty() }
         val modelID = key.substringAfter('|')
-        ModelUsage(providerID, modelID, tokens, modelSessions[key] ?: 0)
+        val priced = pricing == null || pricing.resolve(providerID, modelID) != null
+        ModelUsage(providerID, modelID, tokens, modelSessions[key] ?: 0, priced = priced)
     }.sortedWith(compareByDescending<ModelUsage> { it.tokens }.thenBy { it.modelID })
     val today = now.atZone(zone).toLocalDate().toEpochDay()
     val days = (today - (USAGE_DAYS - 1)..today).map { DayUsage(it, dayMap[it] ?: 0L) }
@@ -459,17 +530,23 @@ internal fun aggregateUsage(
         reasoning = reasoning,
         cacheRead = cacheRead,
         cacheWrite = cacheWrite,
-        totalCost = totalCost,
+        totalCost = totalCostActual + totalCostEstimated,
+        totalCostActual = totalCostActual,
+        totalCostEstimated = totalCostEstimated,
         sessionCount = sessions.size,
         models = models,
         days = days,
         sessions = summaries,
         failedSessions = failedSessions,
         partialSessions = partialSessions,
+        estimatedSessions = estimatedSessions,
+        unpricedSessions = unpricedSessions,
+        unknownModels = if (pricing == null) 0 else models.count { !it.priced },
+        pricingAvailable = pricing != null,
     )
 }
 
-private fun modelKey(providerID: String?, modelID: String?): String = "${providerID.orEmpty()}|${modelID.orEmpty()}"
+internal fun modelKey(providerID: String?, modelID: String?): String = "${providerID.orEmpty()}|${modelID.orEmpty()}"
 
 private fun modelRef(obj: JsonObject): OpenCodeModelRef? {
     val id = obj.stringValue("id") ?: return null

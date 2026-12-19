@@ -3,6 +3,7 @@ package ai.opencode.feature.settings
 import ai.opencode.core.R as CoreR
 import ai.opencode.core.diagnostics.HidesFromScreenshots
 import ai.opencode.core.ui.OpenCodeButtonRole
+import ai.opencode.core.ui.OpenCodeGlassMenu
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeMenuDefaults
 import ai.opencode.core.ui.OpenCodeMenuItem
@@ -45,7 +46,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -302,7 +302,12 @@ private fun AccountRow(integration: OpenCodeIntegration, account: OpenCodeAccoun
             IconButton(onClick = { menuShown = true }, modifier = Modifier.size(40.dp)) {
                 OpenCodeIcon(SFSymbol.Ellipsis, contentDescription = stringResource(R.string.settings_connections_account_options, name), size = 20.dp)
             }
-            DropdownMenu(expanded = menuShown, onDismissRequest = { menuShown = false }) {
+            OpenCodeGlassMenu(
+                expanded = menuShown,
+                onDismissRequest = { menuShown = false },
+                modifier = Modifier.matchParentSize(),
+                maxHeight = 240.dp,
+            ) {
                 if (account.identity == null) {
                     OpenCodeMenuItem(
                         text = { Text(stringResource(R.string.settings_connections_rename)) },

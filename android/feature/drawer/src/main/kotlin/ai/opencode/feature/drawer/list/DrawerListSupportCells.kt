@@ -6,7 +6,6 @@ import ai.opencode.core.ui.OpenCodeIconSize
 import ai.opencode.core.ui.OpenCodeMinTapTarget
 import ai.opencode.core.ui.OpenCodeRadius
 import ai.opencode.feature.drawer.icons.ProjectAvatarPalette
-import ai.opencode.feature.drawer.style.drawerCanvas
 import ai.opencode.core.R as CoreR
 import ai.opencode.core.motion.MotionPhase
 import ai.opencode.core.motion.MotionRole
@@ -226,8 +225,6 @@ private fun CatchUpButton(
     markAllRead: () -> Unit,
     returnFocus: AccessibilityFocusRequest?,
 ) {
-    val shape = RoundedCornerShape(DrawerMetrics.rowCornerRadius)
-    val canvas = OpenCodeTheme.colors.drawerCanvas
     val catchUpTitle = stringResource(R.string.drawer_catch_up_title)
     val sessionCount = pluralStringResource(R.plurals.drawer_catch_up_session_count, count, count)
     val openLabel = stringResource(R.string.drawer_catch_up_open_action)
@@ -260,7 +257,6 @@ private fun CatchUpButton(
         DrawerShortcutLabel(
             title = catchUpTitle,
             systemImage = "rectangle.stack",
-            modifier = Modifier.background(canvas, shape),
         ) {
             RollingNumber(
                 value = count,
@@ -278,8 +274,6 @@ private fun CatchUpButton(
  */
 @Composable
 fun DrawerWhatsNewButton(action: () -> Unit, onHide: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(DrawerMetrics.rowCornerRadius)
-    val canvas = OpenCodeTheme.colors.drawerCanvas
     val whatsNewTitle = stringResource(R.string.drawer_whats_new)
     val hideLabel = stringResource(R.string.drawer_whats_new_hide)
     RecentRowMenu(
@@ -304,7 +298,7 @@ fun DrawerWhatsNewButton(action: () -> Unit, onHide: () -> Unit, modifier: Modif
             )
         },
     ) {
-        DrawerShortcutLabel(title = whatsNewTitle, systemImage = "gift", modifier = Modifier.background(canvas, shape)) {
+        DrawerShortcutLabel(title = whatsNewTitle, systemImage = "gift") {
             OpenCodeIcon(
                 SFSymbol.CircleFill,
                 contentDescription = null,

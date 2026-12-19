@@ -10,6 +10,7 @@ import ai.opencode.core.motion.MotionPhase
 import ai.opencode.core.motion.MotionSwap
 import ai.opencode.core.motion.motionPress
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.core.ui.OpenCodeGlassMenu
 import ai.opencode.core.ui.OpenCodeShape
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
@@ -19,12 +20,15 @@ import ai.opencode.core.ui.rememberAccessibilityFocusRequest
 import ai.opencode.feature.session.SessionFeature.Action
 import ai.opencode.feature.composer.AttachmentPickerButton
 import ai.opencode.feature.composer.ComposerAgentChip
+import ai.opencode.feature.composer.EscapeHandler
 import ai.opencode.core.store.observe
 import ai.opencode.feature.composer.RequestDockMetrics
 import ai.opencode.feature.composer.SelectionMark
 import ai.opencode.feature.composer.SelectionMarkWidth
+import ai.opencode.feature.composer.modelpicker.ModelPickerEvent
 import ai.opencode.feature.composer.modelpicker.OnePickerChip
-import ai.opencode.feature.composer.modelpicker.OnePickerController
+import ai.opencode.feature.composer.modelpicker.OnePickerMenu
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -77,6 +81,9 @@ import kotlinx.coroutines.delay
 /** iOS's 44 pt control slot; Android's targets are 48 dp. */
 private const val SLOT = 48f
 
+/** Local leading-control spacing: keeps +, the agent chip and the model chip as one tight group. */
+private val LeadingControlGap = 2.dp
+
 /**
  * iOS `composerLeadingControls(expanded:fading:)`: +, then the expanded row's agent and model
  * chips, revealed with the keyboard morph's expansion ([ComposerKeyboardReveal]).
@@ -86,13 +93,12 @@ internal fun SessionComposerEnv.ComposerLeadingControls(expanded: Boolean) {
     val morph = LocalComposerKeyboardMorph.current
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ComposerTunables.leadingSpacing.dp),
+        horizontalArrangement = Arrangement.spacedBy(LeadingControlGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AttachmentButton()
         val chips = @Composable {
-            val chipSpacing = ComposerTunables.leadingSpacing.dp + if (agentSelection) 8.dp else 0.dp
-            Row(horizontalArrangement = Arrangement.spacedBy(chipSpacing), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(LeadingControlGap), verticalAlignment = Alignment.CenterVertically) {
                 // The composer survives a server switch; the new detail needs its own chip mount to request agents.
                 if (agentSelection) key(s.taskIdentity) { AgentButton() }
                 ModelButton(enabled = expanded)
@@ -130,30 +136,60 @@ private fun SessionComposerEnv.AgentButton() {
 }
 
 /**
- * The model control (iOS `modelButton`): One Picker's [OnePickerChip]; a tap grows One Picker
- * out of the composer, or opens it in a sheet when the morph can't present.
+ * The model control (iOS `modelButton`): One Picker's [OnePickerChip]; a tap opens the anchored
+ * glass [OnePickerMenu] above it.
  */
 @Composable
 private fun SessionComposerEnv.ModelButton(enabled: Boolean) {
     val picker = rememberModelPickerState(store)
-    val panels = host.modelPanels
-    val unmounted = remember { OnePickerController() }
-    OnePickerChip(
-        state = picker,
-        controller = panels?.onePicker ?: unmounted,
-        // iOS `openOnePicker()`: the picker grows out of the composer in the keyboard's place.
-        onOpen = {
-            if (composerTextTakesDoubleTap()) return@OnePickerChip
-            if (panels != null && panels.canPresentOnePickerMorph) {
-                panels.openOnePicker()
-            } else {
-                dismissKeyboard()
-                store.send(Action.ModelButtonTapped)
-            }
-        },
-        isEnabled = enabled && panels?.onePicker?.isOpen != true,
-        targetDrop = ComposerLayoutMetrics.pickerTargetDrop.dp,
-    )
+    var open by remember { mutableStateOf(false) }
+    var wasOpen by remember { mutableStateOf(false) }
+    var openGeneration by remember { mutableIntStateOf(0) }
+    var seenIdentity by remember { mutableStateOf(s.taskIdentity) }
+    val onEvent: (ModelPickerEvent) -> Unit = { event -> modelPickerAction(event)?.let(store::send) }
+    val close = { open = false }
+    LaunchedEffect(open) {
+        if (wasOpen && !open) store.send(Action.ModelListClosed)
+        wasOpen = open
+    }
+    LaunchedEffect(s.taskIdentity) {
+        if (seenIdentity != s.taskIdentity) {
+            seenIdentity = s.taskIdentity
+            close()
+        }
+    }
+    if (open) BackHandler { close() }
+    EscapeHandler(enabled = open) { close() }
+    Box {
+        OnePickerChip(
+            state = picker,
+            onOpen = {
+                if (composerTextTakesDoubleTap()) return@OnePickerChip
+                store.send(Action.ModelListClosed)
+                store.send(Action.ModelListOpened)
+                openGeneration += 1
+                open = true
+            },
+            isEnabled = enabled && !open,
+            targetDrop = ComposerLayoutMetrics.pickerTargetDrop.dp,
+        )
+        OpenCodeGlassMenu(
+            expanded = open,
+            onDismissRequest = { close() },
+            modifier = Modifier.matchParentSize(),
+            maxHeight = 420.dp,
+        ) {
+            OnePickerMenu(
+                state = picker,
+                onEvent = onEvent,
+                onPickModel = { model, level ->
+                    close()
+                    onEvent(ModelPickerEvent.ModelPickedWithLevel(model, level))
+                },
+                openGeneration = openGeneration,
+            )
+        }
+    }
 }
 
 /**

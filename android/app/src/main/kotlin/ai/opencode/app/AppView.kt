@@ -22,6 +22,7 @@ import ai.opencode.core.strings.localized
 import ai.opencode.core.ui.AccessibilityFocusTarget
 import ai.opencode.core.ui.OpenCodeAppTheme
 import ai.opencode.core.ui.OpenCodeFonts
+import ai.opencode.core.ui.OpenCodeGlassBackdrop
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeIconButton
 import ai.opencode.core.ui.OpenCodeIconButtonStyle
@@ -177,6 +178,7 @@ fun AppView(store: StoreOf<AppFeature.State, AppFeature.Action>) {
     OpenCodeAppTheme {
         // Media's file viewer renders Markdown files with the transcript's renderer.
         TranscriptMediaProviders {
+        OpenCodeGlassBackdrop {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             if (hasHome) {
                 val home = store.rememberScope<AppFeature.State, AppFeature.Action, HomeFeature.State, HomeFeature.Action>(
@@ -208,6 +210,7 @@ fun AppView(store: StoreOf<AppFeature.State, AppFeature.Action>) {
             // The onboarding draws its own scanner, pairing prompt and pairing errors.
             if (isScanning && !showsResonance) PairingScannerPresenter(store)
             AppAlerts(store, showsResonance)
+        }
         }
         }
     }

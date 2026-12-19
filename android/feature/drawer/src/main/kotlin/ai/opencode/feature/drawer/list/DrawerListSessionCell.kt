@@ -186,7 +186,7 @@ fun DrawerListSessionCell(
         emphasis == DrawerRowEmphasis.Active && DrawerTunables.unreadTone != DrawerTone.Primary -> DrawerTunables.unreadTone.color
         else -> colors.text.copy(alpha = colors.text.alpha * emphasis.opacity(row.increasedContrast, DrawerTunables.readOpacity))
     }
-    val titleStyle = DrawerListFonts.font(DrawerTunables.rowFont.font, weight)
+    val titleStyle = DrawerListFonts.font(DrawerTunables.rowFont.font, weight).copy(lineHeight = DrawerTunables.rowLineHeight)
 
     // The dot and the ring arrive on `MotionRole.MicroIn` and leave on its exit, cross-fading under
     // Reduce Motion, for the same session; another row's arrives in place.
@@ -243,7 +243,6 @@ fun DrawerListSessionCell(
     }
     val cornerRadius = DrawerMetrics.rowCornerRadius
     val rowEdge = DrawerMetrics.rowEdge
-    val rowGap = DrawerTunables.rowGap
 
     Box(
         modifier
@@ -289,8 +288,6 @@ fun DrawerListSessionCell(
             .padding(
                 start = if (row.grouped) DrawerListSessionCell.groupedRowEdge else rowEdge,
                 end = rowEdge,
-                top = rowGap / 2,
-                bottom = rowGap / 2,
             ),
     ) {
         // The row's frame: the touch surface and what TalkBack reads, over the slide.

@@ -9,6 +9,7 @@ import ai.opencode.core.motion.AmbientTimeline
 import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.observe
+import ai.opencode.core.ui.OpenCodeGlassMenu
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeMenuItem
 import ai.opencode.core.ui.OpenCodePrimaryButton
@@ -52,7 +53,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -185,7 +185,12 @@ private fun WhatsNewOptionsMenu(isButtonEnabled: Boolean, onEnabledChange: (Bool
         ) {
             OpenCodeIcon(SFSymbol.Ellipsis, contentDescription = null)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        OpenCodeGlassMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.matchParentSize(),
+            maxHeight = 200.dp,
+        ) {
             OpenCodeMenuItem(
                 text = { Text(stringResource(R.string.settings_whatsnew_show_in_drawer)) },
                 trailing = { OpenCodeSwitch(checked = isButtonEnabled, onCheckedChange = null) },

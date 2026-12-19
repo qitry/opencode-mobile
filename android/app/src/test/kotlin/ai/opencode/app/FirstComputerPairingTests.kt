@@ -213,7 +213,7 @@ class FirstComputerPairingTests {
     @Test
     fun aSecondComputerOpensTheDrawerAndStillShakesHands() = runTest {
         val haptics = Locked<List<Haptic>>(emptyList())
-        val elsewhere = OpenCodeServer(url = "http://10.0.0.9:4096", username = "opencode", password = "c")
+        val elsewhere = OpenCodeServer(url = "http://10.0.0.9:4096", username = "opencode", password = "c", name = "Elsewhere")
         shared.run { shared(ServerSharedKeys.savedServers).set(listOf(elsewhere)) }
         val snapshot = snapshot
         val gates = Gates()

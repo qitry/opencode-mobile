@@ -10,17 +10,19 @@ import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.observe
+import ai.opencode.core.motion.motionPress
 import ai.opencode.core.ui.AccessibilityFocusTarget
+import ai.opencode.core.ui.OpenCodeGlassMenu
 import ai.opencode.core.ui.OpenCodeIcon
-import ai.opencode.core.ui.OpenCodeIconButton
-import ai.opencode.core.ui.OpenCodeIconButtonStyle
 import ai.opencode.core.ui.OpenCodeIconSize
 import ai.opencode.core.ui.OpenCodeMenuDivider
 import ai.opencode.core.ui.OpenCodeMenuItem
+import ai.opencode.core.ui.OpenCodeSurfaces
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.accessibilityFocusRequest
 import ai.opencode.core.ui.accessibilityFocusTarget
+import ai.opencode.core.ui.openCodeGlassBlur
 import ai.opencode.core.ui.openCodeTapTarget
 import ai.opencode.core.ui.rememberAccessibilityFocusRequest
 import ai.opencode.feature.composer.EscapeHandler
@@ -36,7 +38,9 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,7 +55,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -84,15 +89,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.PopupProperties
 import kotlin.math.max
 
 // The header row (drawer or Back, the title capsule, Back to main session and the … session menu),
-// and the session menu's items. The header's Liquid Glass controls are M3 tonal surfaces; the …
-// menu is a Material dropdown that runs the Session sheet's actions without opening it
-// (`Action.SessionMenu`).
+// and the session menu's items. The header's controls are glass circles; the … menu is a glass
+// menu that runs the Session sheet's actions without opening it (`Action.SessionMenu`).
 
-/** The header's controls: the 44 pt glass circle, as a 48 dp tonal circle (the minimum target). */
+/** The header's controls: the 44 pt glass circle, as a 48 dp circle (the minimum target). */
 internal val headerButtonSize: Dp = max(HeaderBlurTunables.buttonSize.value, 48f).dp
 
 /** The AX sizes start at about 1.65× body. */
@@ -240,19 +243,55 @@ private val TOP_APP_BAR_HEIGHT = 64.dp
 /** A pushed subagent's way back to its parent, where the drawer button is on the root session: the same circle. */
 @Composable
 private fun BackControl(onBack: () -> Unit) {
-    OpenCodeIconButton(
+    GlassHeaderButton(
         symbol = SFSymbol.ChevronBackward,
         contentDescription = stringResource(CoreR.string.common_back),
         onClick = onBack,
-        size = headerButtonSize,
-        style = OpenCodeIconButtonStyle.Circle,
         modifier = Modifier.testTag("subagent-back"),
     )
 }
 
 @Composable
 internal fun FloatingControl(symbol: SFSymbol, label: String, onClick: () -> Unit) {
-    OpenCodeIconButton(symbol = symbol, contentDescription = label, onClick = onClick, size = headerButtonSize, style = OpenCodeIconButtonStyle.Circle)
+    GlassHeaderButton(symbol = symbol, contentDescription = label, onClick = onClick)
+}
+
+@Composable
+private fun GlassHeaderButton(
+    symbol: SFSymbol,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val colors = OpenCodeTheme.colors
+    val shape = CircleShape
+    val tint = OpenCodeSurfaces.color.copy(
+        alpha = when {
+            colors.highContrast -> 0.92f
+            colors.isDark -> 0.55f
+            else -> 0.68f
+        },
+    )
+    Box(
+        modifier
+            .size(headerButtonSize)
+            .shadow(OpenCodeSurfaces.raisedShadow, shape, clip = false)
+            .clip(shape)
+            .openCodeGlassBlur(shape = shape, tint = tint, hairline = true)
+            .clickable(
+                interactionSource = interactions,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .motionPress(interactions)
+            .openCodeTapTarget(accessibility = false)
+            .semantics(mergeDescendants = true) {},
+        contentAlignment = Alignment.Center,
+    ) {
+        OpenCodeIcon(symbol, contentDescription = contentDescription, size = OpenCodeIconSize.medium)
+    }
 }
 
 /**
@@ -377,12 +416,10 @@ private fun SessionMenuButton(store: StoreOf<State, Action>, model: SessionHeade
         view.focusMenuButtonForAccessibility(more)
     }
     Box(Modifier.onGloballyPositioned { anchorBottom = it.boundsInWindow().bottom.toInt() }) {
-        OpenCodeIconButton(
+        GlassHeaderButton(
             symbol = SFSymbol.Ellipsis,
             contentDescription = stringResource(R.string.session_menu_more_description),
             onClick = { expanded = true },
-            size = headerButtonSize,
-            style = OpenCodeIconButtonStyle.Circle,
             modifier = Modifier
                 .testTag("session-menu")
                 .accessibilityFocusTarget(more),
@@ -395,6 +432,7 @@ private fun SessionMenuButton(store: StoreOf<State, Action>, model: SessionHeade
             renameTitle = model.renameTitle,
             listContext = listContext,
             more = more,
+            modifier = Modifier.matchParentSize(),
             send = {
                 expanded = false
                 if (it == Action.SessionInfoTapped) returnsFocusAfterInfo = true
@@ -418,17 +456,16 @@ private fun SessionMenu(
     renameTitle: String,
     listContext: SessionListContext,
     more: AccessibilityFocusTarget,
+    modifier: Modifier = Modifier,
     send: (Action) -> Unit,
 ) {
     val developerMode by remember { shared(SharedKeys.developerMode) }.flow.collectAsState()
     var exportOpen by remember(expanded) { mutableStateOf(false) }
     fun menu(action: SessionSheetFeature.Action) = send(Action.SessionMenu(action))
     // No title heading: the header already shows it; exports still name the file by it.
-    // Not focusable: the composer keeps the keyboard while the menu is open. A focusable popup took
-    // focus, so the keyboard left as the menu was placed against the room above it, and the menu
-    // stayed up over the ⋮. With the keyboard up the menu still hangs from the ⋮, capped
-    // to the room above the keys (it scrolls), rather than moving up over the button to fit. A
-    // non-focusable popup gets neither Back nor a hardware Escape: both close it here.
+    // The menu doesn't take focus, so the composer keeps the keyboard while it's open. With the
+    // keyboard up it hangs from the ⋮, capped to the room above the keys (it scrolls), rather than
+    // moving up over the button to fit. Back and a hardware Escape close it here.
     if (expanded) BackHandler(onBack = onDismiss)
     EscapeHandler(enabled = expanded, onEscape = onDismiss)
     // Accessibility focus isn't input focus, so TalkBack still treats the open menu as a pane.
@@ -449,82 +486,80 @@ private fun SessionMenu(
     } else {
         Dp.Unspecified
     }
-    DropdownMenu(
+    OpenCodeGlassMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        modifier = if (room != Dp.Unspecified) Modifier.heightIn(max = room.coerceAtLeast(headerButtonSize)) else Modifier,
-        properties = PopupProperties(focusable = false),
+        modifier = modifier,
+        maxHeight = if (room != Dp.Unspecified) room.coerceAtLeast(headerButtonSize) else null,
     ) {
-        SessionMenuContent {
-            MenuTakesTalkBackFocus(hostView, expanded, firstRow)
-            listContext.isPinned?.let { isPinned ->
-                MenuItem(
-                    if (isPinned) stringResource(R.string.session_unpin) else stringResource(R.string.session_pin),
-                    if (isPinned) SFSymbol.PinSlash else SFSymbol.Pin,
-                    Modifier.accessibilityFocusTarget(firstRow),
-                ) {
-                    menu(SessionSheetFeature.Action.PinTapped)
-                }
-            }
+        MenuTakesTalkBackFocus(hostView, expanded, firstRow)
+        listContext.isPinned?.let { isPinned ->
             MenuItem(
-                stringResource(CoreR.string.common_rename),
-                SFSymbol.Pencil,
-                if (listContext.isPinned == null) Modifier.accessibilityFocusTarget(firstRow) else Modifier,
-            ) { menu(SessionSheetFeature.Action.RenameTapped(currentTitle = renameTitle)) }
-            MenuItem(stringResource(R.string.session_copy_session_id), SFSymbol.SquareOnSquare) { menu(SessionSheetFeature.Action.CopySessionIDTapped) }
-            if (listContext.isPinned != null) {
-                MenuItem(
-                    if (listContext.isUnread) stringResource(R.string.session_mark_as_read) else stringResource(R.string.session_mark_as_unread),
-                    if (listContext.isUnread) SFSymbol.EnvelopeOpen else SFSymbol.EnvelopeBadge,
-                ) { menu(SessionSheetFeature.Action.ReadTapped) }
-                MenuItem(if (listContext.isMuted) stringResource(R.string.session_unmute) else stringResource(R.string.session_mute), if (listContext.isMuted) SFSymbol.Bell else SFSymbol.BellSlash) {
-                    menu(SessionSheetFeature.Action.MuteTapped)
-                }
+                if (isPinned) stringResource(R.string.session_unpin) else stringResource(R.string.session_pin),
+                if (isPinned) SFSymbol.PinSlash else SFSymbol.Pin,
+                Modifier.accessibilityFocusTarget(firstRow),
+            ) {
+                menu(SessionSheetFeature.Action.PinTapped)
             }
-            OpenCodeMenuDivider()
-            MenuItem(stringResource(R.string.session_compact), SFSymbol.RectangleCompressVertical) { menu(SessionSheetFeature.Action.CompactTapped) }
-            MenuItem(stringResource(R.string.session_fork), SFSymbol.ArrowTriangleBranch) { menu(SessionSheetFeature.Action.ForkTapped) }
-            val exportExpandedState = stringResource(R.string.session_menu_export_expanded_description)
-            val exportCollapsedState = stringResource(R.string.session_menu_export_collapsed_description)
+        }
+        MenuItem(
+            stringResource(CoreR.string.common_rename),
+            SFSymbol.Pencil,
+            if (listContext.isPinned == null) Modifier.accessibilityFocusTarget(firstRow) else Modifier,
+        ) { menu(SessionSheetFeature.Action.RenameTapped(currentTitle = renameTitle)) }
+        MenuItem(stringResource(R.string.session_copy_session_id), SFSymbol.SquareOnSquare) { menu(SessionSheetFeature.Action.CopySessionIDTapped) }
+        if (listContext.isPinned != null) {
+            MenuItem(
+                if (listContext.isUnread) stringResource(R.string.session_mark_as_read) else stringResource(R.string.session_mark_as_unread),
+                if (listContext.isUnread) SFSymbol.EnvelopeOpen else SFSymbol.EnvelopeBadge,
+            ) { menu(SessionSheetFeature.Action.ReadTapped) }
+            MenuItem(if (listContext.isMuted) stringResource(R.string.session_unmute) else stringResource(R.string.session_mute), if (listContext.isMuted) SFSymbol.Bell else SFSymbol.BellSlash) {
+                menu(SessionSheetFeature.Action.MuteTapped)
+            }
+        }
+        OpenCodeMenuDivider()
+        MenuItem(stringResource(R.string.session_compact), SFSymbol.RectangleCompressVertical) { menu(SessionSheetFeature.Action.CompactTapped) }
+        MenuItem(stringResource(R.string.session_fork), SFSymbol.ArrowTriangleBranch) { menu(SessionSheetFeature.Action.ForkTapped) }
+        val exportExpandedState = stringResource(R.string.session_menu_export_expanded_description)
+        val exportCollapsedState = stringResource(R.string.session_menu_export_collapsed_description)
+        OpenCodeMenuItem(
+            text = stringResource(R.string.session_export),
+            onClick = { exportOpen = !exportOpen },
+            leading = { OpenCodeIcon(SFSymbol.SquareAndArrowUp, contentDescription = null, size = OpenCodeIconSize.small) },
+            trailing = {
+                OpenCodeIcon(if (exportOpen) SFSymbol.ChevronUp else SFSymbol.ChevronDown, contentDescription = null, size = OpenCodeIconSize.small)
+            },
+            modifier = Modifier.semantics { stateDescription = if (exportOpen) exportExpandedState else exportCollapsedState },
+        )
+        if (exportOpen) {
             OpenCodeMenuItem(
-                text = stringResource(R.string.session_export),
-                onClick = { exportOpen = !exportOpen },
-                leading = { OpenCodeIcon(SFSymbol.SquareAndArrowUp, contentDescription = null, size = OpenCodeIconSize.small) },
-                trailing = {
-                    OpenCodeIcon(if (exportOpen) SFSymbol.ChevronUp else SFSymbol.ChevronDown, contentDescription = null, size = OpenCodeIconSize.small)
-                },
-                modifier = Modifier.semantics { stateDescription = if (exportOpen) exportExpandedState else exportCollapsedState },
+                text = stringResource(R.string.session_export_markdown),
+                onClick = { menu(SessionSheetFeature.Action.ExportTapped(OpenCodeExportFormat.Markdown, title)) },
+                contentPadding = PaddingWithIndent,
             )
-            if (exportOpen) {
-                OpenCodeMenuItem(
-                    text = stringResource(R.string.session_export_markdown),
-                    onClick = { menu(SessionSheetFeature.Action.ExportTapped(OpenCodeExportFormat.Markdown, title)) },
-                    contentPadding = PaddingWithIndent,
-                )
-                OpenCodeMenuItem(
-                    text = stringResource(R.string.session_export_json),
-                    onClick = { menu(SessionSheetFeature.Action.ExportTapped(OpenCodeExportFormat.Json, title)) },
-                    contentPadding = PaddingWithIndent,
-                )
+            OpenCodeMenuItem(
+                text = stringResource(R.string.session_export_json),
+                onClick = { menu(SessionSheetFeature.Action.ExportTapped(OpenCodeExportFormat.Json, title)) },
+                contentPadding = PaddingWithIndent,
+            )
+        }
+        MenuItem(stringResource(R.string.session_media_title), SFSymbol.PhotoOnRectangle, Modifier.testTag("session-menu-media")) {
+            send(Action.SessionMediaTapped)
+        }
+        MenuItem(stringResource(R.string.session_info), SFSymbol.InfoCircle) { send(Action.SessionInfoTapped) }
+        if (developerMode) {
+            MenuItem("Report a Problem", SFSymbol.ExclamationmarkBubble, Modifier.testTag("session-menu-report-problem")) {
+                send(Action.ReportProblemTapped)
             }
-            MenuItem(stringResource(R.string.session_media_title), SFSymbol.PhotoOnRectangle, Modifier.testTag("session-menu-media")) {
-                send(Action.SessionMediaTapped)
-            }
-            MenuItem(stringResource(R.string.session_info), SFSymbol.InfoCircle) { send(Action.SessionInfoTapped) }
-            if (developerMode) {
-                MenuItem("Report a Problem", SFSymbol.ExclamationmarkBubble, Modifier.testTag("session-menu-report-problem")) {
-                    send(Action.ReportProblemTapped)
-                }
-            }
-            if (listContext.isPinned != null) {
-                OpenCodeMenuDivider()
-                val red = OpenCodeTheme.colors.destructive
-                OpenCodeMenuItem(
-                    text = { Text(stringResource(R.string.session_delete_session), color = red) },
-                    onClick = { menu(SessionSheetFeature.Action.DeleteTapped) },
-                    leading = { OpenCodeIcon(SFSymbol.Trash, contentDescription = null, size = OpenCodeIconSize.small, tint = red) },
-                )
-            }
+        }
+        if (listContext.isPinned != null) {
+            OpenCodeMenuDivider()
+            val red = OpenCodeTheme.colors.destructive
+            OpenCodeMenuItem(
+                text = { Text(stringResource(R.string.session_delete_session), color = red) },
+                onClick = { menu(SessionSheetFeature.Action.DeleteTapped) },
+                leading = { OpenCodeIcon(SFSymbol.Trash, contentDescription = null, size = OpenCodeIconSize.small, tint = red) },
+            )
         }
     }
 }

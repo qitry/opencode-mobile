@@ -400,9 +400,6 @@ object ServerCardName {
     fun name(server: OpenCodeServer, resolved: String?): String {
         val chosen = server.name?.trim().orEmpty()
         if (chosen.isNotEmpty()) return chosen
-        if (server.defaultName != server.host) return server.friendlyName
-        val trimmed = resolved?.trim()
-        if (!trimmed.isNullOrEmpty()) return friendlyServerName(trimmed)
         return server.friendlyName
     }
 

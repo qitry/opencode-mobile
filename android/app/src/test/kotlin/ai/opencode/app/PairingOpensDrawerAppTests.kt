@@ -49,7 +49,7 @@ class PairingOpensDrawerAppTests {
     private val paired = OpenCodeServer(url = "http://10.0.10.26:4196", username = "opencode", name = "Fixture", password = "1790000000.sig")
 
     /** A computer saved before, sharing no address: the paired one is new, but not the install's first. */
-    private val elsewhere = OpenCodeServer(url = "http://10.0.0.9:4096", username = "opencode", password = "c")
+    private val elsewhere = OpenCodeServer(url = "http://10.0.0.9:4096", username = "opencode", password = "c", name = "Elsewhere")
 
     private val withAnotherComputer: AppFeature.State
         get() = shared.run {
@@ -177,7 +177,7 @@ class PairingOpensDrawerAppTests {
 
     @Test
     fun rePairingAKnownComputerDoesNotMoveThePerson() = runTest {
-        val saved = OpenCodeServer(url = paired.url, username = "opencode", password = "1780000000.old")
+        val saved = OpenCodeServer(url = paired.url, username = "opencode", password = "1780000000.old", name = "Fixture")
         shared.run { shared(ServerSharedKeys.savedServers).set(listOf(saved)) }
         val snapshot = recentSnapshot
         val gates = Gates()

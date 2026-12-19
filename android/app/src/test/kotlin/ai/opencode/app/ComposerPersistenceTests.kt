@@ -24,8 +24,8 @@ class ComposerPersistenceTests {
     @get:Rule val isolation = TestIsolationRule()
 
     private val shared = AppTestShared()
-    private val server = OpenCodeServer(url = "https://saved.example", username = "kit", password = "test")
-    private val otherServer = OpenCodeServer(url = "https://other.example", username = "kit", password = "test")
+    private val server = OpenCodeServer(url = "https://saved.example", username = "kit", password = "test", name = "Saved")
+    private val otherServer = OpenCodeServer(url = "https://other.example", username = "kit", password = "test", name = "Other")
 
     @Test
     fun sessionDeletionServerDeletionAndStalenessCleanUpPersistedState() = runTest {

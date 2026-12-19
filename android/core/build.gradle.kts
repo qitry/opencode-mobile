@@ -22,6 +22,10 @@ dependencies {
     api(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.activity.compose)
+    // Shared in-window glass backdrop and menus.
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
     // ProviderIcon/TemplateAssetImage draw the bundled provider and MCP SVG marks (assets/).
     implementation(libs.coil.compose)
     implementation(libs.coil.svg)

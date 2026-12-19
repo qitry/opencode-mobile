@@ -3,13 +3,15 @@ package ai.opencode.feature.drawer.motion
 import ai.opencode.core.motion.MotionPhase
 import ai.opencode.core.motion.MotionRole
 import ai.opencode.core.motion.MotionTunables
+import ai.opencode.core.motion.motionPress
 import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeMinTapTarget
-import ai.opencode.core.ui.OpenCodeShape
 import ai.opencode.core.ui.OpenCodeSurfaces
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
+import ai.opencode.core.ui.openCodeGlassBlur
+import ai.opencode.core.ui.openCodeTapTarget
 import ai.opencode.core.ui.rememberHighContrast
 import ai.opencode.feature.drawer.R
 import ai.opencode.feature.session.DrawerBadge
@@ -19,12 +21,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
@@ -79,31 +85,43 @@ fun DrawerButton(
     )
     val attentionState = stringResource(R.string.drawer_button_attention_state)
     val unreadState = stringResource(R.string.drawer_button_unread_state)
+    val colors = OpenCodeTheme.colors
+    val shape = CircleShape
+    val tint = OpenCodeSurfaces.color.copy(
+        alpha = when {
+            colors.highContrast -> 0.92f
+            colors.isDark -> 0.55f
+            else -> 0.68f
+        },
+    )
+    val interactions = remember { MutableInteractionSource() }
     Box(modifier.size(size), contentAlignment = Alignment.CenterStart) {
-        Surface(
-            shape = OpenCodeShape.circle,
-            color = OpenCodeSurfaces.color,
-            border = OpenCodeSurfaces.border,
-            shadowElevation = OpenCodeSurfaces.raisedShadow,
-            contentColor = OpenCodeTheme.colors.text,
-            modifier = Modifier.size(size),
+        Box(
+            Modifier
+                .size(size)
+                .shadow(OpenCodeSurfaces.raisedShadow, shape, clip = false)
+                .clip(shape)
+                .openCodeGlassBlur(shape = shape, tint = tint, hairline = true)
+                .clickable(
+                    interactionSource = interactions,
+                    indication = LocalIndication.current,
+                    role = Role.Button,
+                    onClickLabel = null,
+                    onClick = onOpenSessions,
+                )
+                .motionPress(interactions)
+                .openCodeTapTarget(accessibility = false)
+                .semantics {
+                    contentDescription = description
+                    stateDescription = when (badge) {
+                        DrawerBadge.Attention -> attentionState
+                        DrawerBadge.Unread -> unreadState
+                        null -> ""
+                    }
+                },
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier
-                    .size(size)
-                    .clickable(role = Role.Button, onClickLabel = null, onClick = onOpenSessions)
-                    .semantics {
-                        contentDescription = description
-                        stateDescription = when (badge) {
-                            DrawerBadge.Attention -> attentionState
-                            DrawerBadge.Unread -> unreadState
-                            null -> ""
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                OpenCodeIcon(SFSymbol.Line3Horizontal, contentDescription = null)
-            }
+            OpenCodeIcon(SFSymbol.Line3Horizontal, contentDescription = null)
         }
         // Outside the button's surface.
         Box(Modifier.size(size), contentAlignment = Alignment.TopEnd) {

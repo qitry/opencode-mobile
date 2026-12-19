@@ -27,7 +27,7 @@ class ConnectionErrorReportTests {
     fun connectionFailurePreservesEveryCandidateInStateAndReport() = runTest {
         val server = OpenCodeServer(
             url = "https://studio.test.ts.net:4096", username = "opencode", password = "",
-            alternateURLs = listOf("http://studio.local:4096"),
+            alternateURLs = listOf("http://studio.local:4096"), name = "Studio",
         )
         val details = listOf(
             ConnectionFailureDetail(server.url.toHttpUrl(), SocketTimeoutException("timeout"), addresses = listOf("34.117.59.81")),

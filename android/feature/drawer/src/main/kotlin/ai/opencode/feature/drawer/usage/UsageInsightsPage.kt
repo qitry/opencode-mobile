@@ -12,15 +12,17 @@ import ai.opencode.core.ui.OpenCodeShape
 import ai.opencode.core.ui.OpenCodeSurfaces
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
+import ai.opencode.core.ui.OpenCodeTopBar
+import ai.opencode.core.ui.OpenCodeTopBarBackButton
 import ai.opencode.core.ui.ProviderIcon
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.appFormattingLocale
+import ai.opencode.core.ui.openCodeGlassBlur
 import ai.opencode.feature.drawer.R
 import ai.opencode.feature.drawer.motion.DrawerTimestamp
 import ai.opencode.feature.drawer.style.DrawerMetrics
-import ai.opencode.feature.drawer.style.DrawerShortcutLabel
-import ai.opencode.feature.drawer.style.DrawerTunables
-import ai.opencode.feature.drawer.style.drawerCanvas
+import ai.opencode.feature.drawer.style.DrawerPinnedEntryRow
+import ai.opencode.feature.drawer.style.drawerGlassTint
 import ai.opencode.server.OpenCodeServer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -28,13 +30,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -57,6 +59,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -64,8 +67,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -82,28 +83,17 @@ import kotlin.math.roundToInt
 /** The pinned Usage Insights row under the drawer's title and search. */
 @Composable
 internal fun UsageInsightsEntryRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(DrawerMetrics.rowCornerRadius)
-    val canvas = OpenCodeTheme.colors.drawerCanvas
     val title = stringResource(R.string.drawer_usage_insights_title)
-    DrawerShortcutLabel(
+    DrawerPinnedEntryRow(
         title = title,
         systemImage = SFSymbol.Waveform.sfName,
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(canvas, shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .testTag("drawer-usage-insights")
-            .clearAndSetSemantics {
-                contentDescription = title
-                role = Role.Button
-                onClick { onClick(); true }
-            },
+        onClick = onClick,
+        modifier = modifier.testTag("drawer-usage-insights"),
     )
 }
 
 /**
- * Usage Insights over the drawer's list: totals, token distribution, per-model and per-day usage,
+ * Usage Insights as a full-screen page: totals, token distribution, per-model and per-day usage,
  * and the recent sessions. The page owns its store and reads every session on [server].
  */
 @Composable
@@ -111,7 +101,6 @@ internal fun UsageInsightsPage(
     server: OpenCodeServer,
     onBack: () -> Unit,
     onOpenSession: (String) -> Unit,
-    contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
     val colors = OpenCodeTheme.colors
@@ -123,25 +112,18 @@ internal fun UsageInsightsPage(
     Column(
         modifier
             .fillMaxSize()
-            .background(colors.drawerCanvas)
-            .padding(top = contentPadding.calculateTopPadding()),
+            .openCodeGlassBlur(shape = RectangleShape, tint = colors.drawerGlassTint, blurRadius = 28.dp),
     ) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = DrawerMetrics.rowEdge, vertical = 4.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                OpenCodeIconButton(
-                    symbol = SFSymbol.ChevronBackward,
-                    contentDescription = stringResource(CoreR.string.common_back),
-                    onClick = onBack,
-                    style = OpenCodeIconButtonStyle.Standard,
-                )
+        OpenCodeTopBar(
+            title = {
                 Text(
                     stringResource(R.string.drawer_usage_insights_title),
-                    style = DrawerTunables.titleFont.font.copy(fontWeight = FontWeight.Bold),
-                    color = colors.text,
-                    modifier = Modifier.padding(start = 4.dp).weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            },
+            navigation = { OpenCodeTopBarBackButton(onClick = onBack) },
+            actions = {
                 if (state.isLoading) {
                     OpenCodeIconButton(
                         symbol = SFSymbol.Xmark,
@@ -159,10 +141,11 @@ internal fun UsageInsightsPage(
                         modifier = Modifier.testTag("usage-insights-refresh"),
                     )
                 }
-            }
-        }
+            },
+            containerColor = Color.Transparent,
+        )
         if (state.isLoading && snapshot != null) {
-            LoadingBar(state.progress, Modifier.fillMaxWidth().padding(horizontal = DrawerMetrics.rowEdge, vertical = 4.dp))
+            LoadingBar(state.progress, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
         }
         Box(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -172,8 +155,9 @@ internal fun UsageInsightsPage(
                 Modifier
                     .widthIn(max = 720.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = DrawerMetrics.rowEdge)
-                    .padding(bottom = contentPadding.calculateBottomPadding() + 16.dp),
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 when {
@@ -284,6 +268,34 @@ private fun UsageContent(
             modifier = Modifier.weight(1f),
         )
     }
+    if (snapshot.estimatedSessions > 0) {
+        Text(
+            stringResource(R.string.drawer_usage_insights_estimated_note),
+            style = OpenCodeTextStyles.footnote,
+            color = colors.secondaryText,
+        )
+    }
+    if (!snapshot.pricingAvailable && snapshot.unpricedSessions > 0) {
+        Text(
+            stringResource(R.string.drawer_usage_insights_pricing_unavailable),
+            style = OpenCodeTextStyles.footnote,
+            color = colors.secondaryText,
+        )
+    }
+    if (snapshot.pricingAvailable && snapshot.unknownModels > 0) {
+        Text(
+            pluralStringResource(R.plurals.drawer_usage_insights_unknown_models, snapshot.unknownModels, snapshot.unknownModels),
+            style = OpenCodeTextStyles.footnote,
+            color = colors.warning,
+        )
+    }
+    if (snapshot.pricingAvailable && snapshot.unpricedSessions > 0) {
+        Text(
+            pluralStringResource(R.plurals.drawer_usage_insights_unpriced_sessions, snapshot.unpricedSessions, snapshot.unpricedSessions),
+            style = OpenCodeTextStyles.footnote,
+            color = colors.secondaryText,
+        )
+    }
     SectionHeader(stringResource(R.string.drawer_usage_insights_token_distribution))
     if (snapshot.totalTokens > 0) {
         TokenDistribution(snapshot, locale)
@@ -331,7 +343,7 @@ private fun StatCard(label: String, value: String, modifier: Modifier = Modifier
     Surface(
         modifier = modifier,
         shape = shape,
-        color = OpenCodeSurfaces.color,
+        color = OpenCodeSurfaces.color.copy(alpha = 0.78f),
         border = OpenCodeSurfaces.border,
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -440,6 +452,14 @@ private fun ModelUsageList(models: List<ModelUsage>, locale: Locale) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                if (!model.priced) {
+                    Text(
+                        stringResource(R.string.drawer_usage_insights_unpriced_model),
+                        style = OpenCodeTextStyles.caption1,
+                        color = colors.warning,
+                        maxLines = 1,
+                    )
+                }
                 Text(
                     stringResource(R.string.drawer_usage_insights_tokens_value, UsageInsightsFormat.tokens(model.tokens, locale)),
                     style = OpenCodeTextStyles.footnote.copy(fontFeatureSettings = "tnum"),
@@ -534,7 +554,14 @@ private fun RecentSessions(
         for (session in sessions) {
             val updated = DrawerTimestamp.text(Instant.ofEpochMilli(session.updatedAtMillis), now = now, locale = locale)
             val tokens = stringResource(R.string.drawer_usage_insights_tokens_value, UsageInsightsFormat.tokens(session.tokens, locale))
-            val cost = UsageInsightsFormat.cost(session.cost ?: 0.0, locale)
+            val actual = session.cost?.takeIf { it > 0.0 }
+            val cost = when {
+                actual != null -> UsageInsightsFormat.cost(actual, locale)
+                session.costEstimated && session.estimatedCost != null ->
+                    stringResource(R.string.drawer_usage_insights_estimated_cost, UsageInsightsFormat.cost(session.estimatedCost, locale))
+                session.tokens == 0L -> UsageInsightsFormat.cost(0.0, locale)
+                else -> stringResource(R.string.drawer_usage_insights_cost_unavailable)
+            }
             val meta = stringResource(R.string.drawer_usage_insights_session_meta, updated, tokens, cost)
             Row(
                 Modifier

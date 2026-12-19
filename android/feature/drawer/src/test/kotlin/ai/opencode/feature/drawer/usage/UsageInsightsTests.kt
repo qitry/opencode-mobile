@@ -1,7 +1,10 @@
 package ai.opencode.feature.drawer.usage
 
 import ai.opencode.core.dependencies.DateClient
+import ai.opencode.core.dependencies.withDependencies
+import ai.opencode.core.dependencies.withDependenciesSuspending
 import ai.opencode.core.sharing.SharedStore
+import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.TestStore
 import ai.opencode.core.testing.TestIsolationRule
 import ai.opencode.server.OpenCodeClient
@@ -10,13 +13,17 @@ import ai.opencode.server.model.OpenCodeModelRef
 import ai.opencode.server.model.OpenCodeSession
 import ai.opencode.server.model.OpenCodeSessionPage
 import ai.opencode.server.model.OpenCodeSessionPageRequest
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -106,7 +113,7 @@ class UsageInsightsTests {
         )
         val snapshot = aggregateUsage(listOf(s1, s2), entries, prefix, now, failedSessions = 1, zone = zone)
         assertEquals(490L, snapshot.totalTokens)
-        assertEquals(140L, snapshot.input)
+        assertEquals(100L, snapshot.input)
         assertEquals(75L, snapshot.output)
         assertEquals(5L, snapshot.reasoning)
         assertEquals(300L, snapshot.cacheRead)
@@ -205,6 +212,164 @@ class UsageInsightsTests {
         assertEquals(UsageInsightsFeature.Phase.Idle, store.state.phase)
         assertNull(store.state.snapshot)
         release.complete(Unit)
+        store.finish()
+    }
+
+    @Test
+    fun parsesModelsDevCatalogAndResolvesAliasesAndSuffixes() {
+        val json = """
+            {
+              "anthropic": {"models": {"claude-sonnet-4-20250514": {"cost": {"input": 3, "output": 15, "cache_read": 0.3, "cache_write": 3.75}}}},
+              "openai": {"models": {"gpt-5": {"cost": {"input": 1.25, "output": 10}}}}
+            }
+        """.trimIndent()
+        val catalog = parseModelsDevCatalog(json, 1234L)!!
+        assertEquals(1234L, catalog.fetchedAtMillis)
+        val anthropic = catalog.resolve("anthropic", "claude-sonnet-4-20250514")!!
+        assertEquals(3.0, anthropic.input, 1e-9)
+        assertEquals(15.0, anthropic.output, 1e-9)
+        assertEquals(0.3, anthropic.cacheRead, 1e-9)
+        assertEquals(3.75, anthropic.cacheWrite, 1e-9)
+        assertEquals(3.0, catalog.resolve("anthropic-vertex", "claude-sonnet-4")!!.input, 1e-9)
+        assertEquals(1.25, catalog.resolve(null, "openai/gpt-5")!!.input, 1e-9)
+        val wrapped = parseModelsDevCatalog("""{"providers":$json}""", 1L)!!
+        assertEquals(1.25, wrapped.resolve("openai", "gpt-5")!!.input, 1e-9)
+        val dataWrapped = parseModelsDevCatalog("""{"data":$json}""", 1L)!!
+        assertEquals(1.25, dataWrapped.resolve("openai", "gpt-5")!!.input, 1e-9)
+        assertNull(parseModelsDevCatalog("not json", 1L))
+    }
+
+    @Test
+    fun estimatesCostFromModelTokenBreakdown() {
+        val pricing = ModelsDevCatalog(
+            providers = mapOf("p" to mapOf("m" to ModelPricing(input = 3.0, output = 15.0, cacheRead = 0.3, cacheWrite = 3.75))),
+        )
+        val tokens = ModelTokenUsage(input = 1_000_000, output = 100_000, reasoning = 50_000, cacheRead = 2_000_000, cacheWrite = 10_000)
+        val entry = CachedSessionUsage(
+            updatedAtMillis = 0,
+            input = tokens.input,
+            output = tokens.output,
+            reasoning = tokens.reasoning,
+            cacheRead = tokens.cacheRead,
+            cacheWrite = tokens.cacheWrite,
+            modelTokens = mapOf("p|m" to tokens),
+        )
+        val estimate = estimateSessionCost(entry, OpenCodeModelRef("m", "p"), pricing)
+        assertEquals(5.8875, estimate.cost!!, 1e-9)
+        assertTrue(estimate.unknownModels.isEmpty())
+        val unknown = estimateSessionCost(
+            entry,
+            OpenCodeModelRef("m", "p"),
+            ModelsDevCatalog(providers = mapOf("p" to mapOf("other" to ModelPricing()))),
+        )
+        assertNull(unknown.cost)
+        assertEquals(setOf("p|m"), unknown.unknownModels)
+        assertNull(estimateSessionCost(entry, null, null).cost)
+    }
+
+    @Test
+    fun aggregateUsesServerCostAndEstimatesMissingCost() {
+        val now = Instant.parse("2024-01-10T12:00:00Z")
+        val day = LocalDate.of(2024, 1, 5).toEpochDay().toString()
+        val s1 = session("s1", Instant.parse("2024-01-05T10:00:00Z"), cost = 1.5, model = OpenCodeModelRef("m1", "p1"))
+        val s2 = session("s2", Instant.parse("2024-01-08T10:00:00Z"), cost = 0.0, model = OpenCodeModelRef("m2", "p2"))
+        val prefix = "${server.persistenceID}|"
+        val pricing = ModelsDevCatalog(providers = mapOf("p2" to mapOf("m2" to ModelPricing(input = 2.0, output = 4.0))))
+        val entries = mapOf(
+            prefix + "s1" to CachedSessionUsage(
+                updatedAtMillis = s1.updatedAt.toEpochMilli(),
+                input = 100, output = 20,
+                byModel = mapOf("p1|m1" to 120),
+                byDay = mapOf(day to 120),
+            ),
+            prefix + "s2" to CachedSessionUsage(
+                updatedAtMillis = s2.updatedAt.toEpochMilli(),
+                input = 1_000_000, output = 250_000,
+                byModel = mapOf("p2|m2" to 1_250_000),
+                modelTokens = mapOf("p2|m2" to ModelTokenUsage(input = 1_000_000, output = 250_000)),
+                byDay = mapOf(day to 1_250_000),
+            ),
+        )
+        val snapshot = aggregateUsage(listOf(s1, s2), entries, prefix, now, failedSessions = 0, zone = zone, pricing = pricing)
+        assertEquals(1.5, snapshot.totalCostActual, 1e-9)
+        assertEquals(3.0, snapshot.totalCostEstimated, 1e-9)
+        assertEquals(4.5, snapshot.totalCost, 1e-9)
+        assertEquals(1, snapshot.estimatedSessions)
+        assertEquals(0, snapshot.unpricedSessions)
+        assertEquals(0, snapshot.unknownModels)
+        assertTrue(snapshot.pricingAvailable)
+        val summary2 = snapshot.sessions.first { it.id == "s2" }
+        assertNull(summary2.cost)
+        assertEquals(3.0, summary2.estimatedCost!!, 1e-9)
+        assertTrue(summary2.costEstimated)
+        val summary1 = snapshot.sessions.first { it.id == "s1" }
+        assertEquals(1.5, summary1.cost!!, 1e-9)
+        assertFalse(summary1.costEstimated)
+    }
+
+    @Test
+    fun loadsModelsDevPricingFromNetworkCachesAndFallsBack() = runTest {
+        val sharedStore = SharedStore.inMemory()
+        val now = 1_700_000_000_000L
+        val json = """{"p":{"models":{"m":{"cost":{"input":2,"output":8}}}}}"""
+        var fetches = 0
+        suspend fun load(client: ModelsDevPricingClient, force: Boolean = false): PricingLoad =
+            withDependenciesSuspending({
+                this[SharedStore] = sharedStore
+                this[ModelsDevPricingClient] = client
+            }) { loadModelsDevPricing(now, force) }
+
+        val network = ModelsDevPricingClient { fetches += 1; json }
+        val first = load(network)
+        assertEquals(1, fetches)
+        assertEquals(2.0, first.catalog!!.resolve("p", "m")!!.input, 1e-9)
+        assertNotNull(first.fresh)
+        withDependencies({ this[SharedStore] = sharedStore }) { shared(ModelsDevPricingCacheKey).set(first.fresh!!) }
+
+        val failing = ModelsDevPricingClient { fetches += 1; throw IOException("offline") }
+        val second = load(failing)
+        assertEquals(1, fetches)
+        assertEquals(2.0, second.catalog!!.resolve("p", "m")!!.input, 1e-9)
+        assertNull(second.fresh)
+
+        val stale = withDependencies({ this[SharedStore] = sharedStore }) {
+            shared(ModelsDevPricingCacheKey).value!!.copy(fetchedAtMillis = now - MODELS_DEV_TTL_MILLIS - 1)
+        }
+        withDependencies({ this[SharedStore] = sharedStore }) { shared(ModelsDevPricingCacheKey).set(stale) }
+        val third = load(failing)
+        assertEquals(2, fetches)
+        assertEquals(2.0, third.catalog!!.resolve("p", "m")!!.input, 1e-9)
+        assertNull(third.fresh)
+    }
+
+    @Test
+    fun usageLoadEstimatesCostWithModelsDevPricingAndCachesCatalog() = runTest {
+        val sharedStore = SharedStore.inMemory()
+        val now = Instant.parse("2024-01-10T12:00:00Z")
+        val s1 = session("s1", Instant.parse("2024-01-05T10:00:00Z"), cost = null, model = OpenCodeModelRef("m", "p"))
+        val client = OpenCodeClient.testValue.copy(
+            sessionPage = { _, _, _ -> OpenCodeSessionPage(listOf(s1), null) },
+            archivedSessions = { _, _, _ -> emptyList() },
+            exportSession = { _, _ ->
+                export(1_000_000, 0, Instant.parse("2024-01-05T10:00:00Z"), providerID = "p", modelID = "m")
+            },
+        )
+        val pricing = ModelsDevPricingClient { """{"p":{"models":{"m":{"cost":{"input":2,"output":4}}}}}""" }
+        val store = TestStore(UsageInsightsFeature.State(server), UsageInsightsFeature(), this) {
+            this[SharedStore] = sharedStore
+            this[DateClient] = DateClient.constant(now)
+            this[OpenCodeClient] = client
+            this[ModelsDevPricingClient] = pricing
+        }
+        store.exhaustive = false
+        store.send(UsageInsightsFeature.Action.LoadRequested)
+        store.receive({ it is UsageInsightsFeature.Action.LoadFinished }, "pricing load finished")
+        val snapshot = store.state.snapshot!!
+        assertEquals(2.0, snapshot.totalCostEstimated, 1e-9)
+        assertEquals(2.0, snapshot.totalCost, 1e-9)
+        assertEquals(1, snapshot.estimatedSessions)
+        assertTrue(snapshot.pricingAvailable)
+        assertNotNull(withDependencies({ this[SharedStore] = sharedStore }) { shared(ModelsDevPricingCacheKey).value })
         store.finish()
     }
 }

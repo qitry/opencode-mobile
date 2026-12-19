@@ -203,7 +203,7 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
                 return null
             }
 
-        /** Placeholder for the Name field: the address's friendly name once typed, or "Optional". */
+        /** Placeholder for the Name field: a stable CamelCase fallback once typed, or "Optional". */
         val credentialNamePrompt: String
             get() {
                 val address = withDefaultScheme(serverURL.trim())
@@ -290,6 +290,7 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
             /** Restores the last server and its cached Home so launch shows it at once. */
             fun initial(): State {
                 migrateBeforeRestore()
+                migrateUnnamedServerNames()
                 val saved = shared(ServerSharedKeys.savedServer)
                 val cached = shared(ServerSharedKeys.cachedHomeSnapshots)
                 var state = State(
@@ -605,6 +606,7 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
 
     private fun reduceCore(state: State, action: Action): Reduced<State, Action> = when (action) {
         Action.Task -> {
+            migrateUnnamedServerNames()
             migrateSettingsIfNeeded(state.knownServers)
             if (dependency(ExperimentalFeatures).isEnabled(ExperimentalFeature.soundEffects)) dependency(SoundEffectsClient).prepare()
             // Restored home owns revalidation; never replace its cached list with setup.
@@ -739,10 +741,13 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
         // A changed address replaces the old one; stale pairing alternates must not silently
         // reconnect to the address the user just edited.
         if (original != null && next.serverURL != original.url) next = next.copy(alternateURLs = emptyList(), preferredURLs = emptyList())
-        next = next.copy(manualEntryDraft = next.server)
+        // Every server gets a friendly CamelCase name: an edit keeps the saved entry's name, a
+        // new manual entry gets a fresh random one unique among saved servers.
+        val target = next.server.withConnectionName(among = next.knownServers, original = original)
+        if (target != next.server) next = next.copy(serverName = target.name.orEmpty())
+        next = next.copy(manualEntryDraft = target)
         // A server added from the drawer is switched to like a saved one; an edit of the server
         // in use reconnects it, which ends its Home first.
-        val target = next.server
         if (next.resonance.isPresented && next.home != null) {
             return connect(next, keepingHome = true)
         }
@@ -1024,16 +1029,18 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
             )
         }
         // Adopt the complete winning target, not a URL combined with form auth, in the address
-        // order it was entered or paired with.
-        val saved = server.keepingAddressOrder(attempt.server)
-        var next = state.copy(connection = State.Connection.LoadingHome(server)).load(saved)
+        // order it was entered or paired with. Keep the assigned name if the answer omitted it.
+        val adopted = server.keepingAddressOrder(attempt.server)
+        val saved = if (adopted.name.isNullOrBlank() && !attempt.server.name.isNullOrBlank()) adopted.copy(name = attempt.server.name) else adopted
+        val winner = if (server.name.isNullOrBlank() && !attempt.server.name.isNullOrBlank()) server.copy(name = attempt.server.name) else server
+        var next = state.copy(connection = State.Connection.LoadingHome(winner)).load(saved)
         // An edited entry is replaced only after its sessions load.
         val forgotten = ArrayList<Effect<Action>>()
         if (next.editingSavedServer == null) {
             // Re-pairing can give a saved server a new identity; forget the old one's now, since
             // remembering this one drops it whatever the sessions' read does.
             val superseded = next.knownServers
-                .filter { server.supersedes(it) && it.persistenceID != server.persistenceID }
+                .filter { saved.supersedes(it) && it.persistenceID != saved.persistenceID }
                 .map { it.persistenceID }.toSet().sorted()
             superseded.forEach { id ->
                 val reduced = forgetIdentity(id, next)
@@ -1052,13 +1059,13 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
                         val archived = async {
                             if (!readsArchived) return@async emptyList()
                             try {
-                                client.archivedSessions(server, "", InboxSidebarFeature.ARCHIVED_LIMIT)
+                                client.archivedSessions(winner, "", InboxSidebarFeature.ARCHIVED_LIMIT)
                             } catch (error: OpenCodeClientError) {
                                 emptyList()
                             }
                         }
                         val result = try {
-                            Result.success(client.homeSnapshot(server))
+                            Result.success(client.homeSnapshot(winner))
                         } catch (error: OpenCodeClientError) {
                             Result.failure(error)
                         }
@@ -1155,9 +1162,16 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
         pairing: PairingArrival? = null,
     ): Reduced<State, Action> {
         var next = state
+        val target = next.server.withConnectionName(among = next.knownServers, original = next.editingSavedServer)
+        if (target != next.server) {
+            next = next.copy(serverName = target.name.orEmpty())
+            next.manualEntryDraft?.let { draft ->
+                if (draft.name.isNullOrBlank()) next = next.copy(manualEntryDraft = draft.copy(name = target.name))
+            }
+        }
         if (!preservingPending) next = next.copy(pendingNotification = null, pendingSystemAction = null)
         val generation = next.connectionGeneration + 1
-        val attempt = ConnectionAttempt(id = generation, server = next.server, pairing = pairing)
+        val attempt = ConnectionAttempt(id = generation, server = target, pairing = pairing)
         next = next.copy(connection = State.Connection.Connecting, connectionGeneration = generation, connectionAttempt = attempt)
         if (!keepingHome) next = next.withoutHome()
         val link = dependency(ServerLinkClient)

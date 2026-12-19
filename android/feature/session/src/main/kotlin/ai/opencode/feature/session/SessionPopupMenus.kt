@@ -7,11 +7,6 @@ import ai.opencode.core.ui.OpenCodeMenuItem
 import ai.opencode.core.ui.SFSymbol
 import android.view.View
 import android.view.accessibility.AccessibilityManager
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -77,8 +72,9 @@ internal fun MenuTakesTalkBackFocus(hostView: View, expanded: Boolean, firstRow:
         delay(MENU_WINDOW_LISTED_MS)
         val focused = firstRow.focus()
         // Hidden only once the menu has the focus: TalkBack otherwise recovers from losing the
-        // button by focusing the keyboard.
-        if (focused && isOpen) hostView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        // button by focusing the keyboard. An in-window menu shares the host's view, so hiding
+        // the host would hide the menu too.
+        if (focused && isOpen && menuView !== hostView) hostView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }
 }
 
@@ -97,16 +93,6 @@ internal fun View.focusMenuButtonForAccessibility(button: AccessibilityFocusTarg
     postDelayed({
         if (hasWindowFocus()) button.focus()
     }, MENU_FOCUS_DELAY_MS)
-}
-
-@Composable
-internal fun SessionMenuContent(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .width(IntrinsicSize.Max)
-            .padding(vertical = OpenCodeMenuDefaults.containerPadding),
-        content = content,
-    )
 }
 
 @Composable

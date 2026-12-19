@@ -121,18 +121,9 @@ data class OpenCodeServer(
             return chosen.ifEmpty { defaultName }
         }
 
-    /**
-     * The machine's name when an address carries one: the first label of a tailnet
-     * (`basebook.tail1234.ts.net`) or Bonjour (`basebook.local`) name. Otherwise the
-     * address in use, shortened the same way.
-     */
+    /** A stable CamelCase fallback for an unnamed server; never derived from its address. */
     val defaultName: String
-        get() {
-            val named = candidateURLs.asSequence()
-                .mapNotNull { UrlParts.parse(it)?.host?.lowercase() }
-                .firstOrNull { it.endsWith(".ts.net") || it.endsWith(".local") }
-            return machineName(named ?: host)
-        }
+        get() = randomServerName(random = kotlin.random.Random(persistenceID.hashCode()))
 
     /** Adds this server's custom headers, then its credentials: the password always supplies `Authorization`. */
     fun authorize(request: Request.Builder): Request.Builder {

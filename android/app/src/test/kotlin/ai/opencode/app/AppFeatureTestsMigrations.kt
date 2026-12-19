@@ -14,6 +14,8 @@ import ai.opencode.server.model.OpenCodeSession
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -76,5 +78,43 @@ class AppFeatureTestsMigrations {
             assertEquals("divider $dividerWasOn", dividerWasOn, detail?.newMessagesUnread)
             assertEquals("divider $dividerWasOn", dividerWasOn, detail?.newMessagesBaseline == setOf("msg_old"))
         }
+    }
+
+    @Test
+    fun unnamedSavedServersAreNamedOnceAndPersisted() {
+        val first = OpenCodeServer(url = "http://10.0.0.4:4096", username = "opencode", password = "a")
+        val second = OpenCodeServer(url = "http://10.0.0.5:4096", username = "opencode", password = "b", name = "Custom")
+        val third = OpenCodeServer(
+            url = "http://10.0.0.6:4096", username = "opencode", password = "c",
+            headers = listOf(OpenCodeServer.Header("X-Custom", "1")),
+        )
+        fun assertCamelCase(name: String) {
+            assertTrue("Expected CamelCase, got $name", name.first().isUpperCase() && name.drop(1).any { it.isUpperCase() })
+            assertTrue("Expected letters only, got $name", name.all { it.isLetter() })
+        }
+        val migrated = shared.run {
+            shared(ServerSharedKeys.savedServers).set(listOf(first, second, third))
+            shared(ServerSharedKeys.savedServer).set(first)
+            AppFeature.State.initial()
+            val list = shared(ServerSharedKeys.savedServers).value
+            val saved = shared(ServerSharedKeys.savedServer).value
+            // A second launch keeps the persisted names.
+            AppFeature.State.initial()
+            assertEquals(list, shared(ServerSharedKeys.savedServers).value)
+            assertEquals(saved, shared(ServerSharedKeys.savedServer).value)
+            list to saved
+        }
+        val list = migrated.first
+        val saved = migrated.second
+        assertEquals("Order and entries are preserved", listOf(first.url, second.url, third.url), list.map { it.url })
+        assertEquals("Custom", list[1].name)
+        assertEquals(second, list[1])
+        assertEquals("Headers are preserved", third.headers, list[2].headers)
+        assertEquals(third.password, list[2].password)
+        assertCamelCase(list[0].name!!)
+        assertCamelCase(list[2].name!!)
+        assertNotEquals("Names are unique among saved servers", list[0].name, list[2].name)
+        assertFalse("Never derived from the address", list[0].name!!.contains("10.0.0.4"))
+        assertEquals("The last-used server keeps the same name as its list entry", list[0], saved)
     }
 }

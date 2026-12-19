@@ -64,7 +64,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun OnePickerChip(
     state: ModelPickerState,
-    controller: OnePickerController,
+    controller: OnePickerController? = null,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     isEnabled: Boolean = true,
@@ -74,16 +74,17 @@ fun OnePickerChip(
     val density = LocalDensity.current
     val chooseModelDescription = stringResource(R.string.composer_model_choose_description)
     val key = OnePickerChip.ModelKey(state)
-    val animates = !controller.isShown
+    val animates = controller?.isShown != true
     val model = state.currentModelInfo
 
     Box(
         modifier
             .excludedFromDrawerPan()
             .onGloballyPositioned { coordinates ->
+                val active = controller ?: return@onGloballyPositioned
                 val bounds = coordinates.boundsInRoot()
                 if (bounds.width > 0f) {
-                    controller.chipFrame = Rect(
+                    active.chipFrame = Rect(
                         bounds.left / density.density,
                         bounds.top / density.density,
                         bounds.right / density.density,
@@ -112,14 +113,14 @@ fun OnePickerChip(
             Modifier
                 .clip(RoundedCornerShape(10.dp))
                 .background(OpenCodeSurfaces.neutralFill)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(ChipGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // When the name alone doesn't fit, it's measured after the chevron and ellipsizes into
             // what's left.
             OnePickerChipRoll(key, animates, reduceMotion, label = "onePickerName", modifier = Modifier.weight(1f, fill = false)) { rolled ->
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (OnePickerTunables.CHIP_SHOWS_LOGO && (state.currentModel != null || model != null)) {
                         OnePickerProviderMark(
                             providerID = state.currentModel?.providerID ?: "opencode",
@@ -164,7 +165,7 @@ object OnePickerChip {
 }
 
 private val ChipTextStyle: TextStyle get() = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.Medium)
-private val ChipGap = 6.dp
+private val ChipGap = 4.dp
 private val ChevronSize = 11.dp
 
 /**

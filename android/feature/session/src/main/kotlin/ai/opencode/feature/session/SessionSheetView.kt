@@ -14,14 +14,17 @@ import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.collectState
 import ai.opencode.core.ui.AlertTextFields
+import ai.opencode.core.ui.OpenCodeGlassMenu
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeMenuItem
+import ai.opencode.core.ui.OpenCodeSurfaces
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.RollingNumber
 import ai.opencode.core.ui.RollingNumberAlignment
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.appFormattingLocale
+import ai.opencode.core.ui.openCodeGlassBlur
 import ai.opencode.feature.composer.OpenCodeBottomSheet
 import ai.opencode.feature.session.header.BreathingTitleHold
 import ai.opencode.feature.session.header.SessionContextRing
@@ -61,7 +64,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import ai.opencode.core.ui.OpenCodeAlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
@@ -213,10 +215,10 @@ data class SessionSheetDetails(
 }
 
 /**
- * Session details and actions, opened from the header's title or the … menu, in a Material bottom
- * sheet just tall enough for its content (drag up for more). Includes [SessionActionPresentations];
- * when the sheet is closed the SessionView shows those on its own (actions started from the header
- * menu).
+ * Session details and actions, opened from the header's title or the … menu, in a glass bottom
+ * sheet just tall enough for its content (drag up for more). The context row opens the context
+ * detail sub-sheet. Includes [SessionActionPresentations]; when the sheet is closed the SessionView
+ * shows those on its own (actions started from the header menu).
  *
  * @param sheet the session's `sessionSheet` child store.
  * @param details what the sheet reads from the session ([SessionSheetDetails]).
@@ -240,14 +242,45 @@ fun SessionSheetView(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    var contextDetailOpen by remember(details.session?.id) { mutableStateOf(false) }
     val openMedia = {
         onMediaTapped()
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() }
     }
-    OpenCodeBottomSheet(onDismissRequest = onDismissRequest, sheetState = sheetState) {
-        SessionSheetContent(sheet, context, details, onModelTapped, { openMedia() }, statusOrb, providerIcon)
+    OpenCodeBottomSheet(onDismissRequest = onDismissRequest, sheetState = sheetState, dragHandle = {}) {
+        SessionSheetContent(
+            sheet = sheet,
+            context = context,
+            details = details,
+            onModelTapped = onModelTapped,
+            onMediaTapped = { openMedia() },
+            onContextTapped = { contextDetailOpen = true },
+            statusOrb = statusOrb,
+            providerIcon = providerIcon,
+        )
         SessionActionPresentations(sheet, title = details.session?.title)
     }
+    if (contextDetailOpen) {
+        SessionContextDetailSheet(
+            details = details,
+            onDismissRequest = { contextDetailOpen = false },
+            providerIcon = providerIcon,
+        )
+    }
+}
+
+internal val sessionSheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+
+@Composable
+internal fun sheetGlassTint(): Color {
+    val colors = OpenCodeTheme.colors
+    return OpenCodeSurfaces.color.copy(
+        alpha = when {
+            colors.highContrast -> 0.92f
+            colors.isDark -> 0.68f
+            else -> 0.8f
+        },
+    )
 }
 
 @Composable
@@ -257,6 +290,7 @@ private fun SessionSheetContent(
     details: SessionSheetDetails,
     onModelTapped: () -> Unit,
     onMediaTapped: () -> Unit,
+    onContextTapped: () -> Unit,
     statusOrb: @Composable (SessionSheetStatus, Dp) -> Unit,
     providerIcon: (@Composable (String, String?, Dp) -> Unit)?,
 ) {
@@ -264,19 +298,33 @@ private fun SessionSheetContent(
     val isListRow = context.isPinned != null
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp)
-            .padding(top = 12.dp, bottom = 24.dp)
-            .navigationBarsPadding()
+            .fillMaxWidth()
+            .clip(sessionSheetShape)
+            .openCodeGlassBlur(shape = sessionSheetShape, tint = sheetGlassTint(), hairline = true)
             .testTag("session-sheet"),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Hero(state, details, context, statusOrb, onRename = { sheet.send(SessionSheetFeature.Action.RenameTapped(details.session?.let { if (it.isUntitled) "" else it.title }.orEmpty())) })
-        Tiles(state, isListRow, context, details.session?.title, sheet::send)
-        DetailsCard(details, onModelTapped, providerIcon)
-        MediaCard(onMediaTapped)
-        if (isListRow) {
-            DeleteRow(enabled = state.operation == null) { sheet.send(SessionSheetFeature.Action.DeleteTapped) }
+        Box(
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            OpenCodeSheetHandle()
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp)
+                .padding(top = 4.dp, bottom = 24.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Hero(state, details, context, statusOrb, onRename = { sheet.send(SessionSheetFeature.Action.RenameTapped(details.session?.let { if (it.isUntitled) "" else it.title }.orEmpty())) })
+            Tiles(state, isListRow, context, details.session?.title, sheet::send)
+            DetailsCard(details, onModelTapped, providerIcon, onContextTapped)
+            MediaCard(onMediaTapped)
+            if (isListRow) {
+                DeleteRow(enabled = state.operation == null) { sheet.send(SessionSheetFeature.Action.DeleteTapped) }
+            }
         }
     }
 }
@@ -354,7 +402,7 @@ fun SessionSheetPrewarm(
                     AgentActivityGlyph(AgentActivitySource.Subagent(SubagentActivity(sessionID = null, phase = SubagentActivity.Phase.idle)), size = size)
                 }, onRename = { })
                 2 -> Tiles(warm.state, isListRow = true, warm.context, title = null, send = { })
-                3 -> DetailsCard(warm.details, onModelTapped = { }, providerIcon)
+                3 -> DetailsCard(warm.details, onModelTapped = { }, providerIcon, onContextTapped = { })
                 else -> {
                     MediaCard { }
                     DeleteRow(enabled = true) { }
@@ -605,17 +653,19 @@ private fun ExportTile(inFlight: Boolean, isBusy: Boolean, onExport: (OpenCodeEx
         ) {
             SessionSheetTile(title = exportLabel, symbol = SFSymbol.SquareAndArrowUp, inFlight = inFlight, dimmed = isBusy && !inFlight, symbolChanges = false)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            SessionMenuContent {
-                for (format in OpenCodeExportFormat.entries) {
-                    OpenCodeMenuItem(
-                        text = if (format == OpenCodeExportFormat.Markdown) stringResource(R.string.session_export_markdown) else stringResource(R.string.session_export_json),
-                        onClick = {
-                            expanded = false
-                            onExport(format)
-                        },
-                    )
-                }
+        OpenCodeGlassMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.matchParentSize(),
+        ) {
+            for (format in OpenCodeExportFormat.entries) {
+                OpenCodeMenuItem(
+                    text = if (format == OpenCodeExportFormat.Markdown) stringResource(R.string.session_export_markdown) else stringResource(R.string.session_export_json),
+                    onClick = {
+                        expanded = false
+                        onExport(format)
+                    },
+                )
             }
         }
     }
@@ -707,11 +757,11 @@ private fun cardFill(): Color {
 private val cardShape = RoundedCornerShape(OpenCodeRadius.card)
 
 @Composable
-private fun DetailsCard(details: SessionSheetDetails, onModelTapped: () -> Unit, providerIcon: (@Composable (String, String?, Dp) -> Unit)?) {
+private fun DetailsCard(details: SessionSheetDetails, onModelTapped: () -> Unit, providerIcon: (@Composable (String, String?, Dp) -> Unit)?, onContextTapped: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(cardFill(), cardShape).openCodeHairline(cardShape)) {
         ModelRow(details, onModelTapped, providerIcon)
         HorizontalDivider(Modifier.padding(start = 16.dp))
-        ContextRow(details)
+        ContextRow(details, onContextTapped)
         HorizontalDivider(Modifier.padding(start = 16.dp))
         CostRow(details)
     }
@@ -775,7 +825,7 @@ private fun ModelRow(details: SessionSheetDetails, onModelTapped: () -> Unit, pr
 }
 
 @Composable
-private fun ContextRow(details: SessionSheetDetails) {
+private fun ContextRow(details: SessionSheetDetails, onClick: () -> Unit) {
     val usage = details.contextUsage
     val alignment = if (isAccessibilitySize) RollingNumberAlignment.Start else RollingNumberAlignment.End
     val ringSize = with(LocalDensity.current) { (16 * fontScale).dp }
@@ -783,10 +833,15 @@ private fun ContextRow(details: SessionSheetDetails) {
     val unknownValue = stringResource(R.string.session_sheet_unknown_description)
     DetailRow(
         contextLabel,
-        Modifier.testTag("session-sheet-context").clearAndSetSemantics {
-            contentDescription = contextLabel
-            stateDescription = usage?.let { SessionContextText.accessibilityValue(it.tokens, details.contextLimit) } ?: unknownValue
-        },
+        Modifier
+            .testTag("session-sheet-context")
+            .clickable(role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = contextLabel
+                stateDescription = usage?.let { SessionContextText.accessibilityValue(it.tokens, details.contextLimit) } ?: unknownValue
+                role = Role.Button
+                onClick { onClick(); true }
+            },
     ) {
         val fraction = details.contextFraction
         when {

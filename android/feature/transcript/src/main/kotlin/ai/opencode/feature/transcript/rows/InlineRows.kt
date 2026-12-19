@@ -251,6 +251,24 @@ data class InlineToolRow(
             return rows
         }
 
+        /**
+         * The rows that render directly, without a Used N group: one tool call (a lone subagent or
+         * tool, with any notices beside it) or a lone notice. Null when several tools/subagents fold.
+         */
+        fun directRows(rows: List<InlineToolRow>): List<InlineToolRow>? {
+            val toolRows = rows.filter { it.kind !is Kind.Notice }
+            val toolCalls = toolRows.sumOf { row ->
+                when (val kind = row.kind) {
+                    is Kind.Tool -> 1
+                    is Kind.Reads -> kind.calls.size
+                    is Kind.Notice -> 0
+                }
+            }
+            val singleTool = toolRows.size == 1 && toolCalls == 1
+            val loneNotice = rows.size == 1 && rows.single().kind is Kind.Notice
+            return if (singleTool || loneNotice) rows else null
+        }
+
         /** A reasoning summary's leading `**Title**` line, or the thought's first line. */
         fun thoughtTitle(text: String): String? = summaryTitle(text) ?: text.lineSequence().firstOrNull()?.trim()?.nonEmpty
 

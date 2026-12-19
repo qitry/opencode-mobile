@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -288,9 +289,9 @@ private fun SearchCapsule(
     val searchDescription = stringResource(R.string.drawer_search_description)
     Surface(
         shape = OpenCodeShape.capsule,
-        color = OpenCodeSurfaces.color,
-        border = OpenCodeSurfaces.border,
-        shadowElevation = OpenCodeSurfaces.raisedShadow,
+        color = if (isSearching) OpenCodeSurfaces.color else Color.Transparent,
+        border = if (isSearching) OpenCodeSurfaces.border else null,
+        shadowElevation = if (isSearching) OpenCodeSurfaces.raisedShadow else 0.dp,
         contentColor = OpenCodeTheme.colors.text,
         modifier = modifier
             .height(size)

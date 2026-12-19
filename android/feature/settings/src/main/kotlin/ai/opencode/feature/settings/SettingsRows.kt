@@ -8,6 +8,7 @@ import ai.opencode.core.ui.OpenCodeTextStyles
 import androidx.compose.ui.text.font.FontWeight
 import ai.opencode.core.ui.OpenCodeTypography
 import androidx.compose.foundation.BorderStroke
+import ai.opencode.core.ui.OpenCodeGlassMenu
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeMenuDefaults
 import ai.opencode.core.ui.OpenCodeMenuDivider
@@ -46,14 +47,12 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,7 +62,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -73,7 +71,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /**
@@ -406,9 +403,9 @@ data class SettingsMenuOption<T>(val value: T, val title: String, val caption: S
 
 /**
  * A choice in a Settings list: the title, then the value at the row's end in the secondary colour.
- * Android uses the desktop select's thin chevron-down. The whole row opens the menu (a Material
- * dropdown with checkmarks). [sections] groups options under headers (Voice › Model's provider
- * groups); a single unnamed section is a flat list.
+ * Android uses the desktop select's thin chevron-down. The whole row opens the menu (an anchored
+ * iOS glass menu with checkmarks). [sections] groups options under headers (Voice › Model's
+ * provider groups); a single unnamed section is a flat list.
  */
 @Composable
 fun <T> SettingsMenuRow(
@@ -431,7 +428,12 @@ fun <T> SettingsMenuRow(
         ) {
             SettingsTitleAndValue(title, value)
         }
-        TrailingDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        OpenCodeGlassMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.matchParentSize(),
+            maxHeight = 420.dp,
+        ) {
             sections.forEachIndexed { index, (header, options) ->
                 if (index > 0) OpenCodeMenuDivider()
                 if (header != null) {
@@ -462,6 +464,7 @@ fun <T> SettingsMenuRow(
                                 )
                             }
                         },
+                        selected = option.value == selection,
                         onClick = {
                             expanded = false
                             onSelect(option.value)
@@ -514,23 +517,6 @@ private fun SettingsMenuValue(value: String, modifier: Modifier = Modifier) {
 @Composable
 fun SettingsDropdownChevron() {
     OpenCodeIcon(SFSymbol.ChevronDown, contentDescription = null, size = 16.dp, tint = OpenCodeTheme.colors.secondaryText)
-}
-
-/**
- * The menu a [SettingsMenuRow] opens, hanging from the row's trailing edge where its value sits.
- * Material's dropdown prefers its anchor's leading edge, so it's placed under the opposite layout
- * direction (which prefers the trailing one) while its options keep the row's own.
- */
-@Composable
-private fun TrailingDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val direction = LocalLayoutDirection.current
-    val trailing = if (direction == LayoutDirection.Ltr) LayoutDirection.Rtl else LayoutDirection.Ltr
-    CompositionLocalProvider(LocalLayoutDirection provides trailing) {
-        DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest) {
-            val menu = this
-            CompositionLocalProvider(LocalLayoutDirection provides direction) { menu.content() }
-        }
-    }
 }
 
 /** Flat-list overload of [SettingsMenuRow]. */

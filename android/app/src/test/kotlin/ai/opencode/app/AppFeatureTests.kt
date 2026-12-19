@@ -190,9 +190,9 @@ class AppFeatureTests {
     @Test
     fun connectsToServer() = runTest {
         val snapshot = emptySnapshot
-        val server = OpenCodeServer(url = "http://127.0.0.1:4096", username = "opencode", password = "")
+        val server = OpenCodeServer(url = "http://127.0.0.1:4096", username = "opencode", password = "", name = "Local")
         val gate = GatedHome()
-        val store = store(shared.appState().copy(serverURL = server.url), gated(gate))
+        val store = store(shared.appState().copy(serverURL = server.url, serverName = "Local"), gated(gate))
 
         store.send(AppFeature.Action.ConnectButtonTapped) {
             it.copy(
@@ -220,8 +220,34 @@ class AppFeatureTests {
     }
 
     @Test
+    fun manualServerEntryGetsARandomCamelCaseNamePersisted() = runTest {
+        val snapshot = emptySnapshot
+        val gate = GatedHome()
+        val store = store(shared.appState(), gated(gate))
+        store.exhaustive = false
+        store.send(AppFeature.Action.AddServerTapped)
+        store.send(AppFeature.Action.ServerURLChanged("http://10.0.0.9:4096"))
+        store.send(AppFeature.Action.ConnectButtonTapped)
+        val name = store.state.connectionAttempt?.server?.name
+        assertNotNull(name)
+        assertTrue("Expected CamelCase, got $name", name!!.first().isUpperCase() && name.drop(1).any { it.isUpperCase() })
+        assertTrue("Expected letters only, got $name", name.all { it.isLetter() })
+        assertFalse("Never derived from the address: $name", name.contains("10.0.0.9"))
+        assertEquals(name, store.state.server.name)
+        assertEquals(name, store.state.manualEntryDraft?.name)
+        store.receiveCase<AppFeature.Action.HealthResponse>()
+        assertEquals(name, savedServer?.name)
+        assertEquals(listOf(name), savedServers.map { it.name })
+        gate.yield(snapshot)
+        gate.finish()
+        store.receiveCase<AppFeature.Action.HomeResponse>()
+        assertEquals(name, store.state.home?.server?.name)
+        store.finish()
+    }
+
+    @Test
     fun connectionProgressRemainsVisibleUntilHomeArrives() = runTest {
-        val server = OpenCodeServer(url = "https://slow-home.example", username = "alice", password = "a")
+        val server = OpenCodeServer(url = "https://slow-home.example", username = "alice", password = "a", name = "Slow")
         val gate = GatedHome()
         val store = store(shared.appState(), gated(gate))
         store.exhaustive = false
@@ -243,7 +269,7 @@ class AppFeatureTests {
     @Test
     fun autoConnectsToSavedServerOnLaunch() = runTest {
         val snapshot = emptySnapshot
-        val saved = OpenCodeServer(url = "http://saved.example:4096", username = "kit", password = "secret")
+        val saved = OpenCodeServer(url = "http://saved.example:4096", username = "kit", password = "secret", name = "Saved")
         val initial = shared.appState()
         save(saved)
         val gate = GatedHome()
@@ -253,6 +279,7 @@ class AppFeatureTests {
             it.copy(
                 serverURL = saved.url,
                 username = saved.username,
+                serverName = "Saved",
                 password = saved.password,
                 connection = AppFeature.State.Connection.Connecting,
                 connectionGeneration = 1,
@@ -274,7 +301,7 @@ class AppFeatureTests {
     fun restoresCachedHomeBeforeLaunchTaskWithoutProbing() = runTest {
         val saved = OpenCodeServer(
             url = "https://saved.example", username = "kit", password = "secret",
-            alternateURLs = listOf("http://192.168.1.20:4096"),
+            alternateURLs = listOf("http://192.168.1.20:4096"), name = "Saved",
         )
         val session = OpenCodeSession(id = "ses_cached", serverTitle = "Cached work", projectID = "proj_cached", directory = "/work", updatedAt = Instant.ofEpochSecond(1_000))
         val snapshot = OpenCodeHomeSnapshot(
@@ -306,9 +333,9 @@ class AppFeatureTests {
     fun launchWithoutMatchingCacheShowsEmptyReconnectingHome() = runTest {
         for (hasOtherServerCache in listOf(false, true)) {
             val shared = AppTestShared()
-            val saved = OpenCodeServer(url = "https://saved.example", username = "kit", password = "saved-secret")
+            val saved = OpenCodeServer(url = "https://saved.example", username = "kit", password = "saved-secret", name = "Saved")
             // Same address, different account: identities must not share cached work.
-            val other = OpenCodeServer(url = saved.url, username = "another-user", password = "other-secret")
+            val other = OpenCodeServer(url = saved.url, username = "another-user", password = "other-secret", name = "Other")
             val otherCache = CachedHomeSnapshot(
                 serverID = other.persistenceID,
                 snapshot = OpenCodeHomeSnapshot(
@@ -400,8 +427,8 @@ class AppFeatureTests {
     @Test
     fun thePickerConnectsAnotherServer() = runTest {
         val snapshot = emptySnapshot
-        val laptop = OpenCodeServer(url = "http://127.0.0.1:4096", username = "opencode", password = "a")
-        val tailnet = OpenCodeServer(url = "https://box.ts.net:4096", username = "opencode", password = "b")
+        val laptop = OpenCodeServer(url = "http://127.0.0.1:4096", username = "opencode", password = "a", name = "Laptop")
+        val tailnet = OpenCodeServer(url = "https://box.ts.net:4096", username = "opencode", password = "b", name = "Tailnet")
         saveAll(listOf(laptop, tailnet))
         val initial = shared.appState().copy(connection = AppFeature.State.Connection.Picking, returnServer = laptop)
         val gate = GatedHome()
@@ -414,6 +441,7 @@ class AppFeatureTests {
             it.copy(
                 serverURL = tailnet.url,
                 username = tailnet.username,
+                serverName = "Tailnet",
                 password = tailnet.password,
                 connection = AppFeature.State.Connection.Connecting,
                 connectionGeneration = 1,
@@ -593,21 +621,34 @@ class AppFeatureTests {
 
     @Test
     fun credentialFieldFocusOrderAndNamePromptUsesFriendlyName() {
+        fun assertCamelCase(name: String) {
+            assertTrue("Expected CamelCase, got $name", name.first().isUpperCase() && name.drop(1).any { it.isUpperCase() })
+            assertTrue("Expected letters only, got $name", name.all { it.isLetter() })
+        }
         var state = shared.appState().copy(serverURL = "")
         assertEquals("Optional", shared.run { state.credentialNamePrompt })
         state = state.copy(serverURL = "http://my-mac.local:4096")
-        assertEquals("My Mac", shared.run { state.credentialNamePrompt })
+        val firstPrompt = shared.run { state.credentialNamePrompt }
+        assertCamelCase(firstPrompt)
+        assertFalse(firstPrompt.contains("mac", ignoreCase = true))
+        assertEquals(firstPrompt, shared.run { state.credentialNamePrompt })
         state = state.copy(serverURL = "https://work_box.tail1234.ts.net:4096")
-        assertEquals("Work Box", shared.run { state.credentialNamePrompt })
+        val secondPrompt = shared.run { state.credentialNamePrompt }
+        assertCamelCase(secondPrompt)
+        assertFalse(secondPrompt.contains("work", ignoreCase = true) || secondPrompt.contains("box", ignoreCase = true))
 
         val paired = OpenCodeServer(
             url = "http://192.168.1.20:4096", username = "opencode", password = "token",
             alternateURLs = listOf("https://old-mac.tail1234.ts.net:4096"),
         )
         state = state.copy(editingSavedServer = paired).load(paired)
-        assertEquals("Old Mac", shared.run { state.credentialNamePrompt })
+        val editPrompt = shared.run { state.credentialNamePrompt }
+        assertCamelCase(editPrompt)
+        assertFalse(editPrompt.contains("old-mac", ignoreCase = true) || editPrompt.contains("192.168.1.20"))
         state = state.copy(serverURL = "http://10.0.0.5:4096")
-        assertEquals("Server 5", shared.run { state.credentialNamePrompt })
+        val otherPrompt = shared.run { state.credentialNamePrompt }
+        assertCamelCase(otherPrompt)
+        assertFalse(otherPrompt.contains("10.0.0.5") || otherPrompt.contains("Server"))
     }
 
     @Test
@@ -923,7 +964,7 @@ class AppFeatureTests {
                 connectionGeneration = 2,
                 connectionAttempt = AppFeature.ConnectionAttempt(
                     id = 2,
-                    server = OpenCodeServer(url = "http://10.0.10.26:4196", username = "opencode", password = ""),
+                    server = it.server.copy(url = "http://10.0.10.26:4196"),
                 ),
             )
         }
@@ -932,7 +973,7 @@ class AppFeatureTests {
 
     @Test
     fun serverListOffersAWayBackToTheServerThatWasOpen() = runTest {
-        val server = OpenCodeServer(url = "http://10.0.10.26:4196", username = "opencode", password = "pw")
+        val server = OpenCodeServer(url = "http://10.0.10.26:4196", username = "opencode", password = "pw", name = "Saved")
         save(server)
         saveAll(listOf(server))
         val state = shared.appState().copy(connection = AppFeature.State.Connection.Picking, returnServer = server)
@@ -1130,9 +1171,9 @@ class AppFeatureTests {
 
     @Test
     fun reconnectingTheSameAddressWithNewCredentialsReplacesTheSavedEntry() = runTest {
-        val old = OpenCodeServer(url = "http://192.168.1.20:4096", username = "opencode", password = "old")
-        val renamed = OpenCodeServer(url = old.url, username = "kit", password = "new")
-        val other = OpenCodeServer(url = "http://10.0.0.5:4096", username = "opencode", password = "pw")
+        val old = OpenCodeServer(url = "http://192.168.1.20:4096", username = "opencode", password = "old", name = "Box")
+        val renamed = OpenCodeServer(url = old.url, username = "kit", password = "new", name = "Box")
+        val other = OpenCodeServer(url = "http://10.0.0.5:4096", username = "opencode", password = "pw", name = "Other")
         val initialState = shared.appState().load(renamed)
         saveAll(listOf(old, other))
         val store = store(initialState, OpenCodeClient.testValue.copy(health = {}, homeSnapshot = { emptySnapshot }))
@@ -1149,10 +1190,10 @@ class AppFeatureTests {
     fun editingSavedLANAddressReplacesItOnlyAfterSessionsLoad() = runTest {
         val lan = OpenCodeServer(
             url = "http://192.168.1.20:4096", username = "opencode", password = "secret",
-            alternateURLs = listOf("http://192.168.1.21:4096"),
+            alternateURLs = listOf("http://192.168.1.21:4096"), name = "Box",
         )
-        val tailnet = OpenCodeServer(url = "https://box.tailnet.ts.net:4096", username = "opencode", password = "secret")
-        val other = OpenCodeServer(url = "https://other.example", username = "other", password = "other")
+        val tailnet = OpenCodeServer(url = "https://box.tailnet.ts.net:4096", username = "opencode", password = "secret", name = "Box")
+        val other = OpenCodeServer(url = "https://other.example", username = "other", password = "other", name = "Other")
         val snapshot = emptySnapshot
         val gate = GatedHome()
         save(lan)
@@ -1272,7 +1313,7 @@ class AppFeatureTests {
     fun savedServerKeepsOneEntryWhicheverAddressWins() = runTest {
         val tailnet = OpenCodeServer(
             url = "https://box.ts.net:4096", username = "opencode", password = "pw",
-            alternateURLs = listOf("http://192.168.1.20:4096"),
+            alternateURLs = listOf("http://192.168.1.20:4096"), name = "Box",
         )
         val lan = tailnet.at("http://192.168.1.20:4096")
         val initialState = shared.appState().load(tailnet)
@@ -1354,8 +1395,8 @@ class AppFeatureTests {
 
     @Test
     fun lateHealthCannotReplaceTheSelectedServerOrItsCredentials() = runTest {
-        val first = OpenCodeServer(url = "https://a.example", username = "alice", password = "a")
-        val second = OpenCodeServer(url = "https://b.example", username = "bob", password = "b", alternateURLs = listOf("https://b-alternate.example"))
+        val first = OpenCodeServer(url = "https://a.example", username = "alice", password = "a", name = "First")
+        val second = OpenCodeServer(url = "https://b.example", username = "bob", password = "b", alternateURLs = listOf("https://b-alternate.example"), name = "Second")
         val winner = second.at("https://b-alternate.example")
         val store = suspendedConnectionStore()
 
@@ -1381,8 +1422,8 @@ class AppFeatureTests {
 
     @Test
     fun lateHomeCannotMixServersOrEndTheCurrentLoadingPhase() = runTest {
-        val first = OpenCodeServer(url = "https://a.example", username = "alice", password = "a")
-        val second = OpenCodeServer(url = "https://b.example", username = "bob", password = "b")
+        val first = OpenCodeServer(url = "https://a.example", username = "alice", password = "a", name = "First")
+        val second = OpenCodeServer(url = "https://b.example", username = "bob", password = "b", name = "Second")
         val firstHome = OpenCodeHomeSnapshot(
             projects = listOf(OpenCodeProject(id = "a-project", name = "A only", directory = "/a")), sessions = emptyList(), activeSessionIDs = emptySet(),
         )
@@ -1461,8 +1502,8 @@ class AppFeatureTests {
 
     @Test
     fun retryingTheSameAddressUsesANewAttempt() = runTest {
-        val original = OpenCodeServer(url = "https://a.example", username = "alice", password = "old")
-        val updated = OpenCodeServer(url = original.url, username = "bob", password = "new")
+        val original = OpenCodeServer(url = "https://a.example", username = "alice", password = "old", name = "Box")
+        val updated = OpenCodeServer(url = original.url, username = "bob", password = "new", name = "Box")
         val store = suspendedConnectionStore()
         store.send(AppFeature.Action.ServerTapped(original))
         val oldID = store.state.connectionAttempt!!.id

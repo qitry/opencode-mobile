@@ -4,6 +4,7 @@ import ai.opencode.core.dependencies.PasteboardClient
 import ai.opencode.core.dependencies.dependency
 import ai.opencode.core.haptics.Haptic
 import ai.opencode.core.haptics.HapticsClient
+import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.Effect
 import ai.opencode.core.store.Reduced
 import ai.opencode.feature.system.SessionDirectory
@@ -14,7 +15,39 @@ import ai.opencode.feature.system.notifications.SessionNotificationsClient
 import ai.opencode.feature.system.share.ShareInboxClient
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.ServerSharedKeys
+import ai.opencode.server.randomServerName
 import ai.opencode.server.rememberName
+
+/**
+ * Gives every saved server without a name a persisted random CamelCase name, unique among all
+ * saved servers. Idempotent: named entries keep their names, and order and other fields are kept.
+ */
+internal fun migrateUnnamedServerNames() {
+    val savedServer = shared(ServerSharedKeys.savedServer)
+    val savedServers = shared(ServerSharedKeys.savedServers)
+    val servers = savedServers.value
+    val current = savedServer.value
+    if (servers.none { it.name.isNullOrBlank() } && (current == null || !current.name.isNullOrBlank())) return
+
+    val namedSoFar = servers.filter { !it.name.isNullOrBlank() }.toMutableList()
+    val updatedServers = servers.map { server ->
+        if (!server.name.isNullOrBlank()) {
+            server
+        } else {
+            val renamed = server.copy(name = randomServerName(among = namedSoFar))
+            namedSoFar += renamed
+            renamed
+        }
+    }
+    if (updatedServers != servers) savedServers.set(updatedServers)
+
+    val latest = savedServer.value
+    if (latest != null && latest.name.isNullOrBlank()) {
+        val existing = updatedServers.firstOrNull { it.persistenceID == latest.persistenceID }
+        val name = existing?.name?.takeIf { it.isNotBlank() } ?: randomServerName(among = namedSoFar)
+        savedServer.set(latest.copy(name = name))
+    }
+}
 
 /** Renames a saved server in place, without reconnecting; Home takes the name too. */
 internal fun renameServer(server: OpenCodeServer, name: String, state: AppFeature.State): AppFeature.State {

@@ -16,6 +16,7 @@ import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.OpenCodeTopBar
 import ai.opencode.core.ui.OpenCodeTopBarBackButton
+import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.rememberOpenCodeLargeTopBarScrollBehavior
 import ai.opencode.core.ui.rememberOverscrollIfContentScrolls
 import ai.opencode.core.ui.AccessibilityFocusRequest
@@ -88,7 +89,14 @@ private sealed interface SettingsRoute {
  * ([SettingsFeature.SettingsDelegate.Close]).
  */
 @Composable
-fun SettingsView(store: SettingsStore, modifier: Modifier = Modifier) {
+fun SettingsView(
+    store: SettingsStore,
+    modifier: Modifier = Modifier,
+    onOpenUsageInsights: (() -> Unit)? = null,
+    onOpenServerInfo: (() -> Unit)? = null,
+    usageInsightsTitle: String? = null,
+    serverInfoTitle: String? = null,
+) {
     LaunchedEffect(store) { store.send(SettingsFeature.Action.Task) }
     val path by store.observe { it.path }
     val root by store.observe { it.root }
@@ -114,7 +122,13 @@ fun SettingsView(store: SettingsStore, modifier: Modifier = Modifier) {
                         // root.
                         AnimatedContent(root, transitionSpec = { PageTransitions.fadeThrough(reduceMotion) }, label = "settings-root") { shown ->
                             when (shown) {
-                                SettingsFeature.State.Root.settings -> SettingsRootPage(store)
+                                SettingsFeature.State.Root.settings -> SettingsRootPage(
+                                    store = store,
+                                    onOpenUsageInsights = onOpenUsageInsights,
+                                    onOpenServerInfo = onOpenServerInfo,
+                                    usageInsightsTitle = usageInsightsTitle,
+                                    serverInfoTitle = serverInfoTitle,
+                                )
                                 SettingsFeature.State.Root.whatsNew -> WhatsNewListPage(store)
                             }
                         }
@@ -246,7 +260,13 @@ fun SettingsPageScaffold(
 
 /** Settings' root page. */
 @Composable
-private fun SettingsRootPage(store: SettingsStore) {
+private fun SettingsRootPage(
+    store: SettingsStore,
+    onOpenUsageInsights: (() -> Unit)? = null,
+    onOpenServerInfo: (() -> Unit)? = null,
+    usageInsightsTitle: String? = null,
+    serverInfoTitle: String? = null,
+) {
     val developerMode by remember { shared(SharedKeys.developerMode).flow }.collectAsState()
     val hideModels by remember { shared(ExperimentalFeature.hideModels.key).flow }.collectAsState()
     val notificationPermission by store.observe { it.notifications.permission }
@@ -292,6 +312,19 @@ private fun SettingsRootPage(store: SettingsStore) {
             }
             settingsSection(key = "whats-new") {
                 SettingsRow(stringResource(R.string.settings_whats_new_title), "sparkles", SettingsTint.Orange, modifier = returnFocus.on(SettingsPage.WhatsNew)) { push(SettingsPage.WhatsNew) }
+            }
+            val showsUsage = usageInsightsTitle != null && onOpenUsageInsights != null
+            val showsServerInfo = serverInfoTitle != null && onOpenServerInfo != null
+            if (showsUsage || showsServerInfo) {
+                settingsSection(key = "insights") {
+                    if (showsUsage) {
+                        SettingsRow(usageInsightsTitle!!, SFSymbol.Waveform.sfName, SettingsTint.Purple, onClick = onOpenUsageInsights)
+                    }
+                    if (showsUsage && showsServerInfo) SettingsDivider(inset = true)
+                    if (showsServerInfo) {
+                        SettingsRow(serverInfoTitle!!, SFSymbol.ServerRack.sfName, SettingsTint.Teal, onClick = onOpenServerInfo)
+                    }
+                }
             }
             settingsSection(
                 key = "experimental",

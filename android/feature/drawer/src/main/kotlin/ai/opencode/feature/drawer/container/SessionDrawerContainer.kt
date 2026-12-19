@@ -5,6 +5,7 @@ package ai.opencode.feature.drawer.container
 import ai.opencode.core.motion.rememberFrameDurationSeconds
 import ai.opencode.core.ui.LocalDrawerKeyboardSignals
 import ai.opencode.core.ui.LocalDrawerPanExclusion
+import ai.opencode.core.ui.OpenCodeGlassBlurHost
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.feature.drawer.R
 import ai.opencode.feature.drawer.catchup.CatchUpMetrics
@@ -307,54 +308,127 @@ fun SessionDrawerContainer(
             },
     ) {
         Box(Modifier.focusRequester(focusSink).focusTarget())
-        // The modal drawer, over the card; or the sidebar, beside it.
-        if (drawerComposed) {
-            val hiddenFromAccessibility = !drawerShows || catchUp != null ||
-                if (sidebarShown != null) !controller.isSidebarVisible else motion.isDrawerHiddenFromAccessibility.value
-            Box(
-                Modifier
-                    .width(width)
-                    .fillMaxHeight()
-                    .align(Alignment.CenterStart)
-                    .zIndex(if (modal && drawerShows && (entering || drawerHeldOpen || motion.isPresented || motion.isCardMoving)) 1f else 0f)
-                    .drawerPanDrawer(panRegions)
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints)
-                        val placed = drawerShows && (!modal || entering || drawerHeldOpen || motion.isPresented || motion.isCardMoving)
-                        if (placed) {
-                            layout(constraints.maxWidth, constraints.maxHeight) { placeable.placeRelative(0, 0) }
-                        } else {
-                            layout(0, 0) {}
+        OpenCodeGlassBlurHost(
+            modifier = Modifier.fillMaxSize(),
+            background = {
+            // The session card: slides over the drawer, or sits beside the sidebar.
+            if (!cardInStack) {
+                val scrimInteractive = motion.isScrimInteractive.value
+                val contentHidden = motion.isContentHiddenFromAccessibility.value
+                val returningOnModal = modal && ((exiting && isPresented) || morph == CatchUpModeMorph.ReturnToDrawer)
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .sidebarLeading(controller)
+                        .containerPoseLayer { size, densityPx ->
+                            if (!modal) {
+                                val offset = motion.offset
+                                translationX = offset * densityPx * if (rtl) -1 else 1
+                                val radius = DrawerCorner.radius(motion.isCardMoving, offset, displayRadius.value)
+                                if (radius > 0f) {
+                                    setRoundRectOutline(Offset.Zero, size, radius * densityPx)
+                                    clip = true
+                                }
+                            }
                         }
-                    }
-                    .containerPoseLayer { _, densityPx ->
-                        if (modal) {
-                            // The drawer's trailing edge rides the finger, as the card's leading edge did.
-                            val shown = if (drawerHeldOpen) width.value else min(motion.offset, width.value)
-                            translationX = (shown - width.value) * densityPx * if (rtl) -1 else 1
-                        } else {
-                            val scale = DrawerDepth.scale(motion.progress, motion.reducedMotion || !motion.recedes)
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                        alpha = if (drawerShows) 1f else 0f
-                    }
-                    .then(if (modal) Modifier.clip(ModalDrawerShape) else Modifier)
-                    .then(if (hiddenFromAccessibility) Modifier.clearAndMergeSemantics() else Modifier),
-            ) {
-                CompositionLocalProvider(LocalDrawerHidden provides drawerHidden) { drawer() }
-                if (sidebarShown != null) {
-                    // The sidebar's edge against the session.
+                        .drawerPanCard(panRegions)
+                        .background(colors.canvas),
+                ) {
                     Box(
                         Modifier
-                            .align(Alignment.CenterEnd)
-                            .fillMaxHeight()
-                            .width(with(density) { 1f.toDp() })
-                            .background(colors.border),
+                            .fillMaxSize()
+                            .then(if (contentHidden) Modifier.clearAndMergeSemantics() else Modifier)
+                            // Consumes nothing; it's here to be inserted with this slot. Catch Up's
+                            // stack consumes the system bars around the moved session, and a session
+                            // moved back here kept reading those consumed insets (its header under the
+                            // status bar, its composer on the gesture bar) because nothing on its new
+                            // path changed. A consumed-insets provider arriving above it makes its
+                            // inset paddings read again.
+                            .consumeWindowInsets(PaddingValues()),
+                    ) {
+                        cardContent()
+                    }
+                    // Mutes the card while the drawer is open; a tap on it closes the drawer.
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .drawBehind {
+                                val progress = if (returningOnModal) 1f else motion.progress
+                                if (progress > 0f) drawRect(scrimColor, alpha = scrimColor.alpha * progress)
+                            }
+                            .then(
+                                if (scrimInteractive) {
+                                    Modifier.pointerInput(controller) { detectTapGestures { controller.closeDrawer() } }
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .then(
+                                if (scrimInteractive && contentHidden) {
+                                    Modifier.semantics {
+                                        contentDescription = closeDrawerDescription
+                                        role = Role.Button
+                                        onClick { controller.closeDrawer() }
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            ),
                     )
                 }
             }
-        }
+            },
+            overlay = {
+            // The modal drawer, over the card; or the sidebar, beside it.
+            if (drawerComposed) {
+                val hiddenFromAccessibility = !drawerShows || catchUp != null ||
+                    if (sidebarShown != null) !controller.isSidebarVisible else motion.isDrawerHiddenFromAccessibility.value
+                Box(
+                    Modifier
+                        .width(width)
+                        .fillMaxHeight()
+                        .align(Alignment.CenterStart)
+                        .zIndex(if (modal && drawerShows && (entering || drawerHeldOpen || motion.isPresented || motion.isCardMoving)) 1f else 0f)
+                        .drawerPanDrawer(panRegions)
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            val placed = drawerShows && (!modal || entering || drawerHeldOpen || motion.isPresented || motion.isCardMoving)
+                            if (placed) {
+                                layout(constraints.maxWidth, constraints.maxHeight) { placeable.placeRelative(0, 0) }
+                            } else {
+                                layout(0, 0) {}
+                            }
+                        }
+                        .containerPoseLayer { _, densityPx ->
+                            if (modal) {
+                                // The drawer's trailing edge rides the finger, as the card's leading edge did.
+                                val shown = if (drawerHeldOpen) width.value else min(motion.offset, width.value)
+                                translationX = (shown - width.value) * densityPx * if (rtl) -1 else 1
+                            } else {
+                                val scale = DrawerDepth.scale(motion.progress, motion.reducedMotion || !motion.recedes)
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            alpha = if (drawerShows) 1f else 0f
+                        }
+                        .then(if (modal) Modifier.clip(ModalDrawerShape) else Modifier)
+                        .then(if (hiddenFromAccessibility) Modifier.clearAndMergeSemantics() else Modifier),
+                ) {
+                    CompositionLocalProvider(LocalDrawerHidden provides drawerHidden) { drawer() }
+                    if (sidebarShown != null) {
+                        // The sidebar's edge against the session.
+                        Box(
+                            Modifier
+                                .align(Alignment.CenterEnd)
+                                .fillMaxHeight()
+                                .width(with(density) { 1f.toDp() })
+                                .background(colors.border),
+                        )
+                    }
+                }
+            }
+            },
+        )
 
         // Catch Up's stage: the drift field, progress, Undo and the dispositions.
         if (chromeMounted) {
@@ -432,73 +506,6 @@ fun SessionDrawerContainer(
                 },
                 preview = preview,
             )
-        }
-
-        // The session card: slides over the drawer, or sits beside the sidebar.
-        if (!cardInStack) {
-            val scrimInteractive = motion.isScrimInteractive.value
-            val contentHidden = motion.isContentHiddenFromAccessibility.value
-            val returningOnModal = modal && ((exiting && isPresented) || morph == CatchUpModeMorph.ReturnToDrawer)
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .sidebarLeading(controller)
-                    .containerPoseLayer { size, densityPx ->
-                        if (!modal) {
-                            val offset = motion.offset
-                            translationX = offset * densityPx * if (rtl) -1 else 1
-                            val radius = DrawerCorner.radius(motion.isCardMoving, offset, displayRadius.value)
-                            if (radius > 0f) {
-                                setRoundRectOutline(Offset.Zero, size, radius * densityPx)
-                                clip = true
-                            }
-                        }
-                    }
-                    .drawerPanCard(panRegions)
-                    .background(colors.canvas),
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .then(if (contentHidden) Modifier.clearAndMergeSemantics() else Modifier)
-                        // Consumes nothing; it's here to be inserted with this slot. Catch Up's
-                        // stack consumes the system bars around the moved session, and a session
-                        // moved back here kept reading those consumed insets (its header under the
-                        // status bar, its composer on the gesture bar) because nothing on its new
-                        // path changed. A consumed-insets provider arriving above it makes its
-                        // inset paddings read again.
-                        .consumeWindowInsets(PaddingValues()),
-                ) {
-                    cardContent()
-                }
-                // Mutes the card while the drawer is open; a tap on it closes the drawer.
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .drawBehind {
-                            val progress = if (returningOnModal) 1f else motion.progress
-                            if (progress > 0f) drawRect(scrimColor, alpha = scrimColor.alpha * progress)
-                        }
-                        .then(
-                            if (scrimInteractive) {
-                                Modifier.pointerInput(controller) { detectTapGestures { controller.closeDrawer() } }
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .then(
-                            if (scrimInteractive && contentHidden) {
-                                Modifier.semantics {
-                                    contentDescription = closeDrawerDescription
-                                    role = Role.Button
-                                    onClick { controller.closeDrawer() }
-                                }
-                            } else {
-                                Modifier
-                            },
-                        ),
-                )
-            }
         }
 
         // Back: Catch Up exits; an open drawer closes (a pushed subagent's own back sits beneath),

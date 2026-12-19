@@ -234,4 +234,51 @@
         <item quantity="other">Couldn’t read %1$d sessions.</item>
     </plurals>
     <string name="drawer_usage_insights_partial_note">Some sessions reported only output tokens.</string>
+    <string name="drawer_usage_insights_estimated_note">Estimated with models.dev pricing</string>
+    <string name="drawer_usage_insights_pricing_unavailable">models.dev pricing unavailable; estimated costs aren’t shown.</string>
+    <string name="drawer_usage_insights_estimated_cost">%1$s (Estimated)</string>
+    <string name="drawer_usage_insights_cost_unavailable">Unavailable</string>
+    <string name="drawer_usage_insights_unpriced_model">Unpriced</string>
+    <plurals name="drawer_usage_insights_unknown_models">
+        <item quantity="one">Couldn’t price %1$d model.</item>
+        <item quantity="few">Couldn’t price %1$d models.</item>
+        <item quantity="many">Couldn’t price %1$d models.</item>
+        <item quantity="other">Couldn’t price %1$d models.</item>
+    </plurals>
+    <plurals name="drawer_usage_insights_unpriced_sessions">
+        <item quantity="one">%1$d session has no cost.</item>
+        <item quantity="few">%1$d sessions have no cost.</item>
+        <item quantity="many">%1$d sessions have no cost.</item>
+        <item quantity="other">%1$d sessions have no cost.</item>
+    </plurals>
+    <string name="drawer_server_info_title">Server Info</string>
+    <string name="drawer_server_info_description">Server Info for %1$s</string>
+    <string name="drawer_server_info_refresh">Refresh</string>
+    <string name="drawer_server_info_name">Name</string>
+    <string name="drawer_server_info_address">Address</string>
+    <string name="drawer_server_info_connection">Connection</string>
+    <string name="drawer_server_info_version">Version</string>
+    <string name="drawer_server_info_authentication">Authentication</string>
+    <string name="drawer_server_info_auth_none">None</string>
+    <string name="drawer_server_info_auth_pairing">Paired Session</string>
+    <string name="drawer_server_info_auth_password">Password</string>
+    <string name="drawer_server_info_directory">Directory</string>
+    <string name="drawer_server_info_mcp">MCP Servers</string>
+    <string name="drawer_server_info_mcp_empty">No MCP servers</string>
+    <string name="drawer_server_info_mcp_connected">Connected</string>
+    <string name="drawer_server_info_mcp_connecting">Connecting…</string>
+    <string name="drawer_server_info_mcp_off">Off</string>
+    <string name="drawer_server_info_mcp_failed">Failed</string>
+    <string name="drawer_server_info_mcp_needs_auth">Needs Sign In</string>
+    <string name="drawer_server_info_mcp_unknown">Unknown</string>
+    <string name="drawer_server_info_connect">Connect</string>
+    <string name="drawer_server_info_disconnect">Disconnect</string>
+    <string name="drawer_server_info_sign_in">Sign In</string>
+    <string name="drawer_server_info_accounts">Accounts</string>
+    <string name="drawer_server_info_accounts_empty">No accounts connected</string>
+    <string name="drawer_server_info_skills">Skills</string>
+    <string name="drawer_server_info_skills_empty">No skills</string>
+    <string name="drawer_server_info_load_failed_title">Couldn’t Load Server Info</string>
+    <string name="drawer_server_info_paste_code_title">Paste the Code</string>
+    <string name="drawer_server_info_code_label">Code</string>
 </resources>

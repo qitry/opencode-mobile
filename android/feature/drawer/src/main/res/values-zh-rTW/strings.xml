@@ -201,4 +201,45 @@
         <item quantity="other">有 %1$d 個工作階段無法讀取。</item>
     </plurals>
     <string name="drawer_usage_insights_partial_note">部分工作階段僅回報了輸出詞元。</string>
+    <string name="drawer_usage_insights_estimated_note">依 models.dev 價格估算</string>
+    <string name="drawer_usage_insights_pricing_unavailable">models.dev 價格無法使用；不顯示估算費用。</string>
+    <string name="drawer_usage_insights_estimated_cost">%1$s（估算）</string>
+    <string name="drawer_usage_insights_cost_unavailable">無法使用</string>
+    <string name="drawer_usage_insights_unpriced_model">未定價</string>
+    <plurals name="drawer_usage_insights_unknown_models">
+        <item quantity="other">無法為 %1$d 個模型定價。</item>
+    </plurals>
+    <plurals name="drawer_usage_insights_unpriced_sessions">
+        <item quantity="other">%1$d 個工作階段沒有費用。</item>
+    </plurals>
+    <string name="drawer_server_info_title">伺服器資訊</string>
+    <string name="drawer_server_info_description">%1$s 的伺服器資訊</string>
+    <string name="drawer_server_info_refresh">重新整理</string>
+    <string name="drawer_server_info_name">名稱</string>
+    <string name="drawer_server_info_address">位址</string>
+    <string name="drawer_server_info_connection">連線</string>
+    <string name="drawer_server_info_version">版本</string>
+    <string name="drawer_server_info_authentication">驗證</string>
+    <string name="drawer_server_info_auth_none">無</string>
+    <string name="drawer_server_info_auth_pairing">配對工作階段</string>
+    <string name="drawer_server_info_auth_password">密碼</string>
+    <string name="drawer_server_info_directory">目錄</string>
+    <string name="drawer_server_info_mcp">MCP 伺服器</string>
+    <string name="drawer_server_info_mcp_empty">沒有 MCP 伺服器</string>
+    <string name="drawer_server_info_mcp_connected">已連線</string>
+    <string name="drawer_server_info_mcp_connecting">連線中…</string>
+    <string name="drawer_server_info_mcp_off">已關閉</string>
+    <string name="drawer_server_info_mcp_failed">失敗</string>
+    <string name="drawer_server_info_mcp_needs_auth">需要登入</string>
+    <string name="drawer_server_info_mcp_unknown">未知</string>
+    <string name="drawer_server_info_connect">連線</string>
+    <string name="drawer_server_info_disconnect">中斷連線</string>
+    <string name="drawer_server_info_sign_in">登入</string>
+    <string name="drawer_server_info_accounts">帳戶</string>
+    <string name="drawer_server_info_accounts_empty">未連線帳戶</string>
+    <string name="drawer_server_info_skills">技能</string>
+    <string name="drawer_server_info_skills_empty">沒有技能</string>
+    <string name="drawer_server_info_load_failed_title">無法載入伺服器資訊</string>
+    <string name="drawer_server_info_paste_code_title">貼上程式碼</string>
+    <string name="drawer_server_info_code_label">程式碼</string>
 </resources>

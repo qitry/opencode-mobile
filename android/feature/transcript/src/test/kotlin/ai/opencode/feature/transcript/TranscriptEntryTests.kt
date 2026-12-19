@@ -1,6 +1,7 @@
 package ai.opencode.feature.transcript
 
 import ai.opencode.feature.transcript.markdown.OpenCodeMarkdownBlock
+import ai.opencode.feature.transcript.rows.InlineToolRow
 import ai.opencode.feature.transcript.rows.ReplySpeed
 import ai.opencode.feature.transcript.user.TranscriptUserMessage
 import ai.opencode.server.model.OpenCodeJSONValue
@@ -71,6 +72,39 @@ class TranscriptEntryTests {
         assertEquals(0, TranscriptEntry.entryStart(1, items))
         assertEquals(2, TranscriptEntry.entryStart(2, items))
         assertEquals(3, TranscriptEntry.entryStart(3, items))
+    }
+
+    @Test
+    fun streamingThoughtsKeepTheirProgressInTheirOwnGroup() {
+        val entries = TranscriptEntry.build(
+            listOf(
+                OpenCodeTranscriptItem.Reasoning("m-reasoning-0", "Thinking.", inProgress = true),
+                OpenCodeTranscriptItem.Reasoning("m-reasoning-1", "Done."),
+            ),
+        )
+        assertEquals(listOf("thought-m-reasoning-0"), entries.map { it.id })
+        val thoughts = (entries.single() as? TranscriptEntry.ThoughtGroup)?.items.orEmpty()
+        assertEquals(listOf(true, false), thoughts.map { (it as OpenCodeTranscriptItem.Reasoning).inProgress })
+    }
+
+    @Test
+    fun singleToolsKeepTheirGroupEntryIdentityForDirectRendering() {
+        val entries = TranscriptEntry.build(
+            listOf(
+                tool("read"),
+                OpenCodeTranscriptItem.AssistantMarkdown("answer", "Done."),
+                tool("agent", name = "subagent"),
+            ),
+        )
+        assertEquals(listOf("group-read", "answer", "group-agent", "reply-end-answer"), entries.map { it.id })
+        val readGroup = entries[0] as? TranscriptEntry.ToolGroup
+        val readRows = readGroup?.let { InlineToolRow.rows(InlineToolRow.flattened(it.tools)) }
+        val directRead = readRows?.let { InlineToolRow.directRows(it) }
+        assertTrue("A lone read renders directly", directRead != null && directRead.size == 1)
+        val agentGroup = entries[2] as? TranscriptEntry.ToolGroup
+        val agentRows = agentGroup?.let { InlineToolRow.rows(InlineToolRow.flattened(it.tools)) }
+        val directAgent = agentRows?.let { InlineToolRow.directRows(it) }
+        assertTrue("A lone subagent renders directly", directAgent != null && directAgent.size == 1)
     }
 
     @Test

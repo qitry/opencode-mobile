@@ -269,7 +269,7 @@ internal fun InboxSidebarRowView(row: InboxSidebarRow, now: Instant, checked: Bo
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = InboxSidebarMetrics.edge, vertical = 10.dp)
+            .padding(horizontal = InboxSidebarMetrics.edge, vertical = 8.dp)
             .clearAndSetSemantics {
                 contentDescription = row.title
                 stateDescription = description
@@ -286,7 +286,7 @@ internal fun InboxSidebarRowView(row: InboxSidebarRow, now: Instant, checked: Bo
         ) {
             Box(Modifier.size(8.dp).background(if (row.unread) colors.signal else Color.Transparent, CircleShape))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             // Text + Spacer(minLength: 8) + age. The title takes all the width the age leaves (a
             // second weighted spacer would cap it at half), so the age stays trailing.
             Row(verticalAlignment = Alignment.CenterVertically) {

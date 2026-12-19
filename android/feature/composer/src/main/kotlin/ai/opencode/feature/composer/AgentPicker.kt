@@ -155,10 +155,11 @@ fun AgentChip(
                 Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .background(OpenCodeSurfaces.neutralFill)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                OpenCodeIcon(SFSymbol.Sparkles, null, size = 14.dp, tint = secondary)
                 val style = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.Medium)
                 OnePickerChipRoll(name, animates = true, reduceMotion, label = "agentName") { rolled ->
                     Text(rolled, style = style, color = OpenCodeTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 96.dp))
@@ -228,6 +229,14 @@ private fun AgentMenuRow(
         onClick = onClick,
         enabled = enabled,
         selected = isOn,
+        leading = {
+            OpenCodeIcon(
+                SFSymbol.Sparkles,
+                null,
+                size = OpenCodeMenuDefaults.iconSize,
+                tint = if (enabled) OpenCodeTheme.colors.secondaryText else OpenCodeTheme.colors.tertiaryText,
+            )
+        },
         trailing = {
             Box(Modifier.size(OpenCodeMenuDefaults.iconSize)) {
                 if (isOn) OpenCodeIcon(SFSymbol.Checkmark, null, size = OpenCodeMenuDefaults.iconSize)

@@ -56,8 +56,11 @@ class HomeViewState internal constructor(
     /** The drawer shows its Archived page over the list. */
     var showsArchived: Boolean by mutableStateOf(false)
 
-    /** The drawer shows its Usage Insights page over the list. */
+    /** The full-screen Usage Insights page is open. */
     var showsUsageInsights: Boolean by mutableStateOf(false)
+
+    /** The full-screen Server Info page is open. */
+    var showsServerInfo: Boolean by mutableStateOf(false)
 
     /** How far the drawer's list has scrolled beneath its title. */
     val headerScroll = DrawerHeaderScrollState()
@@ -107,6 +110,22 @@ class HomeViewState internal constructor(
     /** Settings pushes over the open drawer, which waits beneath it. */
     fun openSettings() {
         store.send(HomeFeature.Action.SettingsTapped)
+    }
+
+    /** Opens the full-screen Usage Insights page above Home, Settings and the drawer. */
+    fun openUsageInsights() {
+        selection.clear()
+        endSearch()
+        showsServerInfo = false
+        showsUsageInsights = true
+    }
+
+    /** Opens the full-screen Server Info page above Home, Settings and the drawer. */
+    fun openServerInfo() {
+        selection.clear()
+        endSearch()
+        showsUsageInsights = false
+        showsServerInfo = true
     }
 
     /** Manage Servers… in the drawer's title menu: Settings arrives showing the server page. */

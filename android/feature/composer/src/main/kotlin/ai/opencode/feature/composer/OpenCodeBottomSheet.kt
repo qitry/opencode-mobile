@@ -1,5 +1,6 @@
 package ai.opencode.feature.composer
 
+import ai.opencode.core.ui.OpenCodeGlassBlurHost
 import ai.opencode.core.ui.OpenCodeShape
 import ai.opencode.core.ui.OpenCodeSheetHandle
 import ai.opencode.feature.media.TranscriptMetrics
@@ -107,22 +108,27 @@ fun OpenCodeSheetHost(content: @Composable () -> Unit) {
     }
     val ime = WindowInsets.ime
     val coveredIme = remember(covered, ime) { if (covered) KeyboardLeavingInsets(ime) else null }
-    Box(Modifier.fillMaxSize().onGloballyPositioned { sheetPane.host = it.boundsInRoot() }) {
-        Box(
-            Modifier.fillMaxSize().focusRequester(focus)
-                .focusProperties { onEnter = { if (covered) cancelFocusChange() } }.focusGroup()
-                .then(if (coveredIme != null) Modifier.clearAndSetSemantics { }.consumeWindowInsets(coveredIme) else Modifier),
-        ) {
-            CompositionLocalProvider(
-                LocalSheetPresentations provides presentations,
-                LocalSheetPane provides sheetPane,
-                content = content,
-            )
-        }
-        presentations.forEach { presentation ->
-            androidx.compose.runtime.key(presentation) { presentation.content() }
-        }
-    }
+    OpenCodeGlassBlurHost(
+        modifier = Modifier.fillMaxSize().onGloballyPositioned { sheetPane.host = it.boundsInRoot() },
+        background = {
+            Box(
+                Modifier.fillMaxSize().focusRequester(focus)
+                    .focusProperties { onEnter = { if (covered) cancelFocusChange() } }.focusGroup()
+                    .then(if (coveredIme != null) Modifier.clearAndSetSemantics { }.consumeWindowInsets(coveredIme) else Modifier),
+            ) {
+                CompositionLocalProvider(
+                    LocalSheetPresentations provides presentations,
+                    LocalSheetPane provides sheetPane,
+                    content = content,
+                )
+            }
+        },
+        overlay = {
+            presentations.forEach { presentation ->
+                androidx.compose.runtime.key(presentation) { presentation.content() }
+            }
+        },
+    )
 }
 
 /**

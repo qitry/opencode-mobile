@@ -10,6 +10,7 @@ import ai.opencode.server.model.OpenCodeTranscriptItem
 import ai.opencode.server.model.TranscriptNoticeKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -357,6 +358,108 @@ class InlineRowsTests {
         assertEquals(0, header.failed)
         assertEquals("Denied", header.cue)
         assertEquals("Ran 1 command, Denied", header.spoken)
+    }
+
+    @Test fun toolGlyphsMapToolNamesAndRows() {
+        assertEquals("terminal", ToolGlyph.symbolFor("shell"))
+        assertEquals("terminal", ToolGlyph.symbolFor("bash"))
+        assertEquals("chevron.left.forwardslash.chevron.right", ToolGlyph.symbolFor("execute"))
+        assertEquals("doc.plaintext", ToolGlyph.symbolFor("read"))
+        assertEquals("pencil", ToolGlyph.symbolFor("edit"))
+        assertEquals("pencil", ToolGlyph.symbolFor("apply_patch"))
+        assertEquals("square.and.pencil", ToolGlyph.symbolFor("write"))
+        assertEquals("magnifyingglass", ToolGlyph.symbolFor("grep"))
+        assertEquals("folder", ToolGlyph.symbolFor("glob"))
+        assertEquals("globe", ToolGlyph.symbolFor("webfetch"))
+        assertEquals("checklist", ToolGlyph.symbolFor("todowrite"))
+        assertEquals("person.2", ToolGlyph.symbolFor("task"))
+        assertEquals("person.2", ToolGlyph.symbolFor("subagent"))
+        assertEquals("questionmark", ToolGlyph.symbolFor("question"))
+        assertEquals("sparkles", ToolGlyph.symbolFor("skill"))
+        assertEquals("hammer.fill", ToolGlyph.symbolFor("browse.wait_for"))
+        assertEquals("pencil", ToolGlyph.symbolFor("opencode_image_edit"))
+        val rows = InlineToolRow.rows(listOf(
+            read("r1", "a.md"),
+            tool("t1", call("shell")),
+            OpenCodeTranscriptItem.Notice(
+                id = "n1", text = "Shell finished · ls",
+                kind = TranscriptNoticeKind(TranscriptNoticeKind.Source.Shell, TranscriptNoticeKind.Outcome.Finished),
+            ),
+            tool("q1", call("question", mapOf("question" to str("Continue?")))),
+        ))
+        assertEquals(listOf("doc.plaintext", "terminal", "terminal", "questionmark"), rows.map { ToolGlyph.symbolFor(it) })
+    }
+
+    @Test fun aSingleToolOrSubagentRendersDirectlyInsteadOfFolding() {
+        fun direct(vararg items: OpenCodeTranscriptItem) =
+            InlineToolRow.directRows(InlineToolRow.rows(InlineToolRow.flattened(items.toList())))
+        val read = read("r1", "a.md")
+        val subagent = tool("s1", call("subagent", mapOf("description" to str("Review"))))
+        val notice = OpenCodeTranscriptItem.Notice(
+            id = "n1", text = "Shell finished · ls",
+            kind = TranscriptNoticeKind(TranscriptNoticeKind.Source.Shell, TranscriptNoticeKind.Outcome.Finished),
+        )
+        assertEquals("A lone tool is direct", 1, direct(read)?.size ?: -1)
+        assertEquals("A lone subagent is direct", 1, direct(subagent)?.size ?: -1)
+        assertEquals("Notices beside a lone tool stay direct", 2, direct(subagent, notice)?.size ?: -1)
+        assertEquals("A lone notice is direct", 1, direct(notice)?.size ?: -1)
+        assertNull("Two tools fold", direct(read, tool("t2", call("shell"))))
+        assertNull("Merged reads fold as several calls", direct(read("r1", "a.md"), read("r2", "b.md")))
+        assertNull("Two notices fold", direct(notice, notice.copy(id = "n2")))
+    }
+
+    @Test fun thoughtsStartOpenOnlyWhileStreamingAndFinishCollapsedUnlessToggled() {
+        val kind = TranscriptDisclosureState.Kind.Thoughts
+        val state = TranscriptDisclosureState()
+        assertTrue("Streaming thoughts start expanded", state.isOpen(kind, "streaming", startsOpen = true))
+        assertFalse("Completed thoughts start collapsed", state.isOpen(kind, "history", startsOpen = false))
+
+        state.finishThought("streaming")
+        assertFalse("An untouched thought closes when it finishes", state.isOpen(kind, "streaming", startsOpen = false))
+        assertTrue("Closing on finish isn't a reader toggle", !state.isThoughtManuallyToggled("streaming"))
+
+        state.toggle(kind, "opened", entryID = "e", startsOpen = true)
+        assertFalse("The reader can still collapse a streaming thought", state.isOpen(kind, "opened", startsOpen = true))
+        state.toggle(kind, "opened", entryID = "e", startsOpen = true)
+        assertTrue("Toggling back open stays open", state.isOpen(kind, "opened", startsOpen = true))
+        assertTrue(state.isThoughtManuallyToggled("opened"))
+        state.finishThought("opened")
+        assertTrue("A thought the reader opened stays open after finishing", state.isOpen(kind, "opened", startsOpen = false))
+
+        state.toggle(kind, "history", entryID = "e", startsOpen = false)
+        assertTrue("A completed thought the reader opens stays open", state.isOpen(kind, "history", startsOpen = false))
+        state.finishThought("history")
+        assertTrue(state.isOpen(kind, "history", startsOpen = false))
+    }
+
+    @Test fun thoughtCompletionTransitionDecision() {
+        assertTrue(thoughtShouldAutoCollapse(previousInProgress = true, inProgress = false, manuallyToggled = false))
+        assertFalse(thoughtShouldAutoCollapse(previousInProgress = true, inProgress = true, manuallyToggled = false))
+        assertFalse(thoughtShouldAutoCollapse(previousInProgress = false, inProgress = false, manuallyToggled = false))
+        assertFalse(thoughtShouldAutoCollapse(previousInProgress = true, inProgress = false, manuallyToggled = true))
+    }
+
+    @Test fun disclosureSaverRestoresOldThoughtChoicesAsReaderToggles() {
+        val saved = ArrayList<ArrayList<String>>()
+        saved.add(arrayListOf("Low"))
+        for (kind in TranscriptDisclosureState.Kind.entries) {
+            if (kind == TranscriptDisclosureState.Kind.Thoughts) {
+                saved.add(arrayListOf("thought-open"))
+                saved.add(arrayListOf("thought-closed"))
+            } else {
+                saved.add(arrayListOf())
+                saved.add(arrayListOf())
+            }
+        }
+        val restored = TranscriptDisclosureState.Saver.restore(saved)
+        assertNotNull(restored)
+        val state = restored!!
+        val kind = TranscriptDisclosureState.Kind.Thoughts
+        assertTrue(state.isOpen(kind, "thought-open", startsOpen = false))
+        assertFalse(state.isOpen(kind, "thought-closed", startsOpen = true))
+        assertTrue("Old saves treat thought choices as the reader's", state.isThoughtManuallyToggled("thought-open"))
+        state.finishThought("thought-open")
+        assertTrue(state.isOpen(kind, "thought-open", startsOpen = false))
     }
 
     // aLostEdgeCountsFromTheRequest: dropped. It probes the CALayer edge band a reused or

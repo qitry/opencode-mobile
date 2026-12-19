@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -60,6 +61,9 @@ import kotlinx.coroutines.flow.first
 
 private val ThoughtMaxHeight = 220.dp
 
+internal fun thoughtShouldAutoCollapse(previousInProgress: Boolean, inProgress: Boolean, manuallyToggled: Boolean): Boolean =
+    previousInProgress && !inProgress && !manuallyToggled
+
 @Composable
 internal fun ThoughtGroupView(entry: TranscriptEntry, groupKey: String, items: List<OpenCodeTranscriptItem>) {
     Column(
@@ -78,12 +82,20 @@ private fun ThoughtCard(entry: TranscriptEntry, item: OpenCodeTranscriptItem.Rea
     val disclosure = LocalTranscriptRowContext.current.disclosure
     val colors = OpenCodeTheme.colors
     val reduceMotion = rememberReduceMotion()
-    val expanded = disclosure.isOpen(TranscriptDisclosureState.Kind.Thoughts, item.id, startsOpen = true)
+    val expanded = disclosure.isOpen(TranscriptDisclosureState.Kind.Thoughts, item.id, startsOpen = item.inProgress)
     val full = disclosure.isOpen(TranscriptDisclosureState.Kind.Thoughts, fullKey(item.id), startsOpen = false)
+    var wasInProgress by remember(item.id) { mutableStateOf(item.inProgress) }
+    LaunchedEffect(item.inProgress) {
+        if (thoughtShouldAutoCollapse(wasInProgress, item.inProgress, disclosure.isThoughtManuallyToggled(item.id))) {
+            disclosure.finishThought(item.id)
+        }
+        wasInProgress = item.inProgress
+    }
     val scroll = rememberScrollState()
     val toggle = {
-        disclosure.toggle(TranscriptDisclosureState.Kind.Thoughts, item.id, entry.id, crossFades = true, startsOpen = true)
+        disclosure.toggle(TranscriptDisclosureState.Kind.Thoughts, item.id, entry.id, crossFades = true, startsOpen = item.inProgress)
     }
+    val metaStyle = TranscriptFonts.metaFont()
     val label = stringResource(if (item.inProgress) R.string.transcript_thinking else R.string.transcript_thought)
     val title = if (item.inProgress) InlineToolRow.summaryTitle(item.text) else InlineToolRow.thoughtTitle(item.text)
     val spoken = if (title != null) stringResource(R.string.transcript_spoken_pair, label, title) else label
@@ -117,12 +129,18 @@ private fun ThoughtCard(entry: TranscriptEntry, item: OpenCodeTranscriptItem.Rea
                 }
                 .padding(horizontal = TranscriptMetrics.standard),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(TranscriptMetrics.compact),
+            horizontalArrangement = Arrangement.spacedBy(TranscriptGlyphMetrics.spacing),
         ) {
+            TranscriptGlyph(
+                ToolGlyph.Thought,
+                style = metaStyle,
+                color = colors.secondaryText,
+                modifier = Modifier.inlineRowPulse(item.inProgress),
+            )
             Text(
                 label,
                 Modifier.inlineRowPulse(item.inProgress),
-                style = TranscriptFonts.metaFont(),
+                style = metaStyle,
                 color = colors.secondaryText,
                 maxLines = 1,
                 softWrap = false,

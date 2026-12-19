@@ -18,7 +18,7 @@ import ai.opencode.feature.drawer.R
 import ai.opencode.feature.drawer.inboxSidebarArchivedRows
 import ai.opencode.feature.drawer.style.DrawerMetrics
 import ai.opencode.feature.drawer.style.DrawerTunables
-import ai.opencode.feature.drawer.style.drawerCanvas
+import ai.opencode.feature.drawer.style.drawerGlassTint
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -100,7 +100,7 @@ internal fun ArchivedPage(
     val rows by store.observe { it.inboxSidebarArchivedRows() }
     val search by store.observe { it.inboxSidebarStatus.archivedSearch }
     val now = Instant.now()
-    Column(modifier.fillMaxSize().background(colors.drawerCanvas).padding(top = contentPadding.calculateTopPadding())) {
+    Column(modifier.fillMaxSize().background(colors.drawerGlassTint).padding(top = contentPadding.calculateTopPadding())) {
         Box(Modifier.fillMaxWidth().padding(horizontal = DrawerMetrics.rowEdge, vertical = 4.dp)) {
             if (header != null) {
                 header()

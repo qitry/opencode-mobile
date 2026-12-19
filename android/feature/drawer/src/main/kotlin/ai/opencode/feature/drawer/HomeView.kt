@@ -5,12 +5,15 @@ import ai.opencode.core.store.rememberScope
 import ai.opencode.core.dependencies.dependency
 import ai.opencode.core.haptics.Haptic
 import ai.opencode.core.haptics.HapticsClient
+import ai.opencode.core.motion.MotionPhase
+import ai.opencode.core.motion.MotionRole
 import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.store.PresentationAction
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.observe
 import ai.opencode.core.store.scope
 import ai.opencode.core.ui.LocalAccessibilityFocusMoves
+import ai.opencode.core.ui.OpenCodeGlassBlurHost
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.feature.drawer.catchup.CatchUpChrome
@@ -23,13 +26,17 @@ import ai.opencode.feature.drawer.container.SidebarMetrics
 import ai.opencode.feature.drawer.container.clearAndMergeSemantics
 import ai.opencode.feature.drawer.container.rememberSessionDrawerController
 import ai.opencode.feature.drawer.list.LocalDrawerSelection
+import ai.opencode.feature.drawer.list.archivedPage
+import ai.opencode.feature.drawer.list.rememberArchivedTransition
 import ai.opencode.feature.drawer.motion.DrawerButton
 import ai.opencode.feature.drawer.motion.rememberDrawerKeyboardHold
 import ai.opencode.feature.drawer.motion.rememberDrawerShortcutMotion
 import ai.opencode.core.experiments.ExperimentalFeature
 import ai.opencode.core.experiments.key
 import ai.opencode.core.sharing.shared
+import ai.opencode.feature.drawer.serverinfo.ServerInfoPage
 import ai.opencode.feature.drawer.style.DrawerMetrics
+import ai.opencode.feature.drawer.usage.UsageInsightsPage
 import ai.opencode.feature.voice.FloatingCallWindow
 import ai.opencode.feature.voice.VoiceRoutePreferences
 import ai.opencode.feature.voice.VoiceStoreOf
@@ -72,6 +79,10 @@ import ai.opencode.feature.settings.SettingsView
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -120,31 +131,68 @@ fun HomeView(
 
     val settingsShown by store.observe { it.settings != null }
     val settingsAtRoot by store.observe { it.settings?.path?.isEmpty() ?: true }
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        // A large window lists the sessions in a sidebar beside the session and floats
-        // Settings over them; anything smaller slides the phone's drawer under it.
-        val usesSidebar = maxWidth >= SidebarMetrics.minimumWindowWidth && maxHeight >= SidebarMetrics.minimumWindowHeight
-        // Android: Material's modal drawer width (at most 360 dp, leaving 56 dp of the
-        // session beside it to tap shut).
-        val drawerWidth = if (usesSidebar) SidebarMetrics.width else min(maxWidth - 56.dp, 360.dp)
-        SettingsPresentation(
-            isShown = settingsShown,
-            atRoot = settingsAtRoot,
-            // At the root Back closes Settings (`SettingsDelegate.Close`, which Home handles).
-            onClose = { store.send(HomeFeature.Action.SettingsScreen(PresentationAction.Presented(SettingsFeature.Action.BackTapped))) },
-            floating = usesSidebar,
-            settings = { HomeSettings(store) },
-        ) {
-            ai.opencode.feature.composer.OpenCodeSheetHost {
-                Box(Modifier.fillMaxSize()) {
-                    SideEffect { view.usesSidebar = usesSidebar }
-                    if (hasDetail) HomeLayout(store, view, usesSidebar, drawerWidth, reducedMotion)
-                    HomeSidebarEffects(store, view, usesSidebar)
+    val server by store.observe { it.server }
+    val fullScreenPageShown = view.showsUsageInsights || view.showsServerInfo
+    OpenCodeGlassBlurHost(
+        modifier = modifier.fillMaxSize(),
+        background = {
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (fullScreenPageShown) Modifier.clearAndSetSemantics {} else Modifier),
+            ) {
+                // A large window lists the sessions in a sidebar beside the session and floats
+                // Settings over them; anything smaller slides the phone's drawer under it.
+                val usesSidebar = maxWidth >= SidebarMetrics.minimumWindowWidth && maxHeight >= SidebarMetrics.minimumWindowHeight
+                // Android: Material's modal drawer width (at most 360 dp, leaving 56 dp of the
+                // session beside it to tap shut).
+                val drawerWidth = if (usesSidebar) SidebarMetrics.width else min(maxWidth - 56.dp, 360.dp)
+                SettingsPresentation(
+                    isShown = settingsShown,
+                    atRoot = settingsAtRoot,
+                    // At the root Back closes Settings (`SettingsDelegate.Close`, which Home handles).
+                    onClose = { store.send(HomeFeature.Action.SettingsScreen(PresentationAction.Presented(SettingsFeature.Action.BackTapped))) },
+                    floating = usesSidebar,
+                    settings = { HomeSettings(store, view) },
+                ) {
+                    ai.opencode.feature.composer.OpenCodeSheetHost {
+                        Box(Modifier.fillMaxSize()) {
+                            SideEffect { view.usesSidebar = usesSidebar }
+                            if (hasDetail) HomeLayout(store, view, usesSidebar, drawerWidth, reducedMotion)
+                            HomeSidebarEffects(store, view, usesSidebar)
+                        }
+                    }
                 }
             }
-        }
-    }
-    HomeSettingsBack(store)
+        },
+        overlay = {
+            HomeFullScreenPage(
+                shown = view.showsUsageInsights,
+                onBack = { view.showsUsageInsights = false },
+                reducedMotion = reducedMotion,
+            ) {
+                UsageInsightsPage(
+                    server = server,
+                    onBack = { view.showsUsageInsights = false },
+                    onOpenSession = { sessionID ->
+                        view.showsUsageInsights = false
+                        view.selectSession(sessionID)
+                    },
+                )
+            }
+            HomeFullScreenPage(
+                shown = view.showsServerInfo,
+                onBack = { view.showsServerInfo = false },
+                reducedMotion = reducedMotion,
+            ) {
+                ServerInfoPage(
+                    server = server,
+                    onBack = { view.showsServerInfo = false },
+                )
+            }
+        },
+    )
+    HomeSettingsBack(store, suppressed = fullScreenPageShown)
     HomeFloatingCallWindow(store)
     HomeLifecycle(store, view)
     // Hosted on Home, so deletes from the session's own menu confirm too.
@@ -240,7 +288,7 @@ private fun HomeLayout(
         },
         contentSessionID = DrawerKeyboard.closingSession(chosen = view.chosenSessionID, shown = selectedSessionID),
         isContentPushed = pushed,
-        isSheetPresented = settingsShown || sheetPresented,
+        isSheetPresented = settingsShown || sheetPresented || view.showsUsageInsights || view.showsServerInfo,
         content = {
             ai.opencode.feature.composer.OpenCodeSheetPane(ComposerTunables.horizontalMargin.dp, Modifier.fillMaxSize()) {
                 HomeSessionStack(store, view, usesSidebar, onCatchUpOpen = {
@@ -722,7 +770,7 @@ internal fun HomeLifecycle(store: StoreOf<HomeFeature.State, HomeFeature.Action>
  * sent then is dropped by the presentation.
  */
 @Composable
-private fun HomeSettings(store: StoreOf<HomeFeature.State, HomeFeature.Action>) {
+private fun HomeSettings(store: StoreOf<HomeFeature.State, HomeFeature.Action>, view: HomeViewState) {
     val settings = remember(store) {
         var last: SettingsFeature.State? = null
         store.scope<HomeFeature.State, HomeFeature.Action, SettingsFeature.State, SettingsFeature.Action>(
@@ -730,7 +778,41 @@ private fun HomeSettings(store: StoreOf<HomeFeature.State, HomeFeature.Action>) 
             action = { HomeFeature.Action.SettingsScreen(PresentationAction.Presented(it)) },
         )
     }
-    CompositionLocalProvider(LocalAppearanceTranscriptPreview provides AppearanceTranscriptPreviewRows) { SettingsView(settings) }
+    val usageInsightsTitle = stringResource(R.string.drawer_usage_insights_title)
+    val serverInfoTitle = stringResource(R.string.drawer_server_info_title)
+    CompositionLocalProvider(LocalAppearanceTranscriptPreview provides AppearanceTranscriptPreviewRows) {
+        SettingsView(
+            store = settings,
+            onOpenUsageInsights = { view.openUsageInsights() },
+            onOpenServerInfo = { view.openServerInfo() },
+            usageInsightsTitle = usageInsightsTitle,
+            serverInfoTitle = serverInfoTitle,
+        )
+    }
+}
+
+/** A full-screen page over Home, Settings and the drawer, with predictive back. */
+@Composable
+private fun HomeFullScreenPage(
+    shown: Boolean,
+    onBack: () -> Unit,
+    reducedMotion: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val transition = rememberArchivedTransition(shown, reducedMotion)
+    if (!shown && !transition.isVisible) return
+    PredictiveBackHandler(enabled = shown) { events ->
+        try {
+            events.collect { transition.back.snapTo(it.progress) }
+            onBack()
+        } catch (cancel: CancellationException) {
+            transition.back.animateTo(0f, MotionRole.Layout.animation(MotionPhase.Enter, reducedMotion))
+            throw cancel
+        }
+    }
+    Box(Modifier.fillMaxSize().archivedPage(transition, reducedMotion).swallowingTouches()) {
+        content()
+    }
 }
 
 /**
@@ -741,12 +823,12 @@ private fun HomeSettings(store: StoreOf<HomeFeature.State, HomeFeature.Action>) 
  * Up's own handlers stand down while Settings is up: `SessionDrawerContainer(isSheetPresented)`.)
  */
 @Composable
-private fun HomeSettingsBack(store: StoreOf<HomeFeature.State, HomeFeature.Action>) {
+private fun HomeSettingsBack(store: StoreOf<HomeFeature.State, HomeFeature.Action>, suppressed: Boolean = false) {
     val shown by store.observe { it.settings != null }
     val atRoot by store.observe { it.settings?.path?.isEmpty() ?: true }
     val pushedBeneath by store.observe { it.subagentStack.isNotEmpty() }
     key(shown) {
-        BackHandler(enabled = shown && atRoot && pushedBeneath) {
+        BackHandler(enabled = !suppressed && shown && atRoot && pushedBeneath) {
             store.send(HomeFeature.Action.SettingsScreen(PresentationAction.Presented(SettingsFeature.Action.BackTapped)))
         }
     }

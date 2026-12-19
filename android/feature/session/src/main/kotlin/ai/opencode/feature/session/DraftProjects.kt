@@ -2,6 +2,7 @@ package ai.opencode.feature.session
 
 import ai.opencode.core.R as CoreR
 import ai.opencode.core.ui.OpenCodeContentUnavailable
+import ai.opencode.core.ui.OpenCodeGlassMenu
 import ai.opencode.core.ui.OpenCodeSearchField
 import ai.opencode.core.motion.transitionBlur
 
@@ -34,6 +35,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -54,7 +56,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -569,18 +570,20 @@ fun FolderBrowserView(store: StoreOf<FolderBrowserFeature.State, FolderBrowserFe
             onTitleClick = if (directory != null) ({ menuOpen = true }) else null,
             titleMenu = {
                 if (directory != null) {
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        SessionMenuContent {
-                            for (ancestor in FolderBrowserFeature.ancestors(directory).asReversed()) {
-                                OpenCodeMenuItem(
-                                    text = FolderBrowserFeature.name(ancestor),
-                                    onClick = {
-                                        menuOpen = false
-                                        store.send(FolderBrowserFeature.Action.AncestorTapped(ancestor))
-                                    },
-                                    leading = { OpenCodeIcon(SFSymbol.Folder, contentDescription = null, size = OpenCodeMenuDefaults.iconSize) },
-                                )
-                            }
+                    OpenCodeGlassMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        modifier = Modifier.matchParentSize(),
+                    ) {
+                        for (ancestor in FolderBrowserFeature.ancestors(directory).asReversed()) {
+                            OpenCodeMenuItem(
+                                text = FolderBrowserFeature.name(ancestor),
+                                onClick = {
+                                    menuOpen = false
+                                    store.send(FolderBrowserFeature.Action.AncestorTapped(ancestor))
+                                },
+                                leading = { OpenCodeIcon(SFSymbol.Folder, contentDescription = null, size = OpenCodeMenuDefaults.iconSize) },
+                            )
                         }
                     }
                 }
@@ -674,7 +677,7 @@ private fun SheetTitleBar(
     leading: @Composable () -> Unit = {},
     trailing: @Composable () -> Unit = {},
     onTitleClick: (() -> Unit)? = null,
-    titleMenu: @Composable () -> Unit = {},
+    titleMenu: @Composable BoxScope.() -> Unit = {},
 ) {
     Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp)) {
         Box(Modifier.align(Alignment.CenterStart)) { leading() }

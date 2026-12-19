@@ -3,51 +3,25 @@ package ai.opencode.server
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.strings.localized
 import ai.opencode.server.internal.UrlParts
+import kotlin.random.Random
 
 /**
  * Moved down to `:server` because App and Drawer both name servers with it. A name to show, never
- * an address: the user's name, else the machine's from a tailnet or Bonjour address, else the
- * address in use when it's a name ("my-mac" → "My Mac"). An IP the server hasn't named reads as
- * "Server" and its last part, as a last resort.
+ * an address: the user's name, else a stable random CamelCase name (never the URL or host; saved
+ * servers are given a persisted name on launch, this is only the fallback before that).
  */
 val OpenCodeServer.friendlyName: String
     get() = friendlyName(among = shared(ServerSharedKeys.savedServers).value)
 
 /**
- * [friendlyName] among [among] (the saved servers): an unnamed server whose name another saved
- * server also reads, on another port, gets its port (“Server 2 · 4197”), so two servers on one
- * machine can be told apart.
+ * [friendlyName] among [among] (the saved servers). A named server keeps its name; an unnamed one
+ * gets a stable CamelCase fallback derived from its identity, unique among [among].
  */
 fun OpenCodeServer.friendlyName(among: List<OpenCodeServer>): String {
-    val base = baseFriendlyName
-    if (name?.trim().orEmpty().isNotEmpty()) return base
-    val port = port ?: return base
-    val collides = among.any { other ->
-        other.persistenceID != persistenceID && other.port != port && other.baseFriendlyName == base
-    }
-    return if (collides) "$base · $port" else base
+    val chosen = name?.trim().orEmpty()
+    if (chosen.isNotEmpty()) return chosen
+    return randomServerName(among = among, random = Random(persistenceID.hashCode()))
 }
-
-private val OpenCodeServer.baseFriendlyName: String
-    get() {
-        val chosen = name?.trim().orEmpty()
-        if (chosen.isNotEmpty()) return chosen
-        val named = candidateURLs.asSequence()
-            .mapNotNull { UrlParts.parse(it)?.host?.lowercase() }
-            .firstOrNull { it.endsWith(".ts.net") || it.endsWith(".local") }
-        return friendlyServerName(named ?: url)
-    }
-
-/** The port of the address in use, or its scheme's. */
-private val OpenCodeServer.port: Int?
-    get() {
-        val parts = UrlParts.parse(url) ?: return null
-        return parts.port ?: when (parts.scheme?.lowercase()) {
-            "http" -> 80
-            "https" -> 443
-            else -> null
-        }
-    }
 
 /** A friendly name for an address: a URL, `host`, `host:port`, `[v6]:port` or a bare IPv6 address. */
 fun friendlyServerName(address: String): String {

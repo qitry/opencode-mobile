@@ -58,8 +58,8 @@ class AppIconBadgeTests {
 
     @Test
     fun rePairingForgetsTheOldIdentityEvenWhenItsSessionsFailToLoad() = runTest {
-        val old = OpenCodeServer(url = "http://192.168.1.20:4096", username = "opencode", password = "old")
-        val repaired = OpenCodeServer(url = old.url, username = "kit", password = "new")
+        val old = OpenCodeServer(url = "http://192.168.1.20:4096", username = "opencode", password = "old", name = "Fixture")
+        val repaired = OpenCodeServer(url = old.url, username = "kit", password = "new", name = "Fixture")
         val forgotten = Forgotten()
         val initialState = shared.appState().load(repaired)
         shared.run { shared(ServerSharedKeys.savedServers).set(listOf(old)) }

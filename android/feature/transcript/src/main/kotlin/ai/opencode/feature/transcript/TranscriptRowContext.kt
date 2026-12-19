@@ -39,6 +39,9 @@ class TranscriptDisclosureState(verbosity: TranscriptVerbosity = TranscriptVerbo
     /** What the reader opened (true) or closed (false), by ID. A row they never touched isn't here. */
     private val choices = Kind.entries.map { mutableStateMapOf<String, Boolean>() }
 
+    /** Thought IDs the reader toggled themselves, so a finishing thought they opened stays open. */
+    private val manuallyToggledThoughts = mutableStateMapOf<String, Boolean>()
+
     /**
      * Set by the list: runs a toggle in a row as one motion. Without it the change lands at once.
      * Arguments: row ID, opening, cross-fades, the toggle itself.
@@ -51,7 +54,20 @@ class TranscriptDisclosureState(verbosity: TranscriptVerbosity = TranscriptVerbo
     fun isOpen(kind: Kind, id: String, startsOpen: Boolean = false): Boolean = choices[kind.ordinal][id] ?: startsOpen
 
     fun setOpen(kind: Kind, id: String, open: Boolean) {
+        setChoice(kind, id, open)
+        if (kind == Kind.Thoughts) manuallyToggledThoughts[id] = true
+    }
+
+    private fun setChoice(kind: Kind, id: String, open: Boolean) {
         choices[kind.ordinal][id] = open
+    }
+
+    fun isThoughtManuallyToggled(id: String): Boolean = manuallyToggledThoughts[id] == true
+
+    /** Closes a thought that finished streaming unless the reader opened it themselves. */
+    fun finishThought(id: String) {
+        if (isThoughtManuallyToggled(id)) return
+        setChoice(Kind.Thoughts, id, false)
     }
 
     /** Opens or closes [id] in the row for [entryID]. */
@@ -88,6 +104,9 @@ class TranscriptDisclosureState(verbosity: TranscriptVerbosity = TranscriptVerbo
                     saved.add(opened)
                     saved.add(closed)
                 }
+                val manual = ArrayList<String>()
+                for ((id, toggled) in state.manuallyToggledThoughts) if (toggled) manual.add(id)
+                saved.add(manual)
                 saved
             },
             restore = { saved ->
@@ -96,8 +115,15 @@ class TranscriptDisclosureState(verbosity: TranscriptVerbosity = TranscriptVerbo
                 for (kind in Kind.entries) {
                     val opened = saved.getOrNull(1 + kind.ordinal * 2) ?: continue
                     val closed = saved.getOrNull(2 + kind.ordinal * 2) ?: continue
-                    for (id in opened) state.setOpen(kind, id, true)
-                    for (id in closed) state.setOpen(kind, id, false)
+                    for (id in opened) state.setChoice(kind, id, true)
+                    for (id in closed) state.setChoice(kind, id, false)
+                }
+                val manual = saved.getOrNull(1 + Kind.entries.size * 2)
+                if (manual != null) {
+                    for (id in manual) state.manuallyToggledThoughts[id] = true
+                } else {
+                    // Older saves predate manual thought tracking; their choices were the reader's.
+                    for (id in state.choices[Kind.Thoughts.ordinal].keys) state.manuallyToggledThoughts[id] = true
                 }
                 state
             },

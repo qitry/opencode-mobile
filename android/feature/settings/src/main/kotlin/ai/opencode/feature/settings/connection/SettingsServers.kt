@@ -3,6 +3,7 @@ package ai.opencode.feature.settings.connection
 import ai.opencode.core.ui.OpenCodeTextField
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.AlertTextFields
+import ai.opencode.core.ui.OpenCodeGlassMenu
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeMenuDefaults
 import ai.opencode.core.ui.OpenCodeMenuItem
@@ -31,7 +32,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import ai.opencode.core.ui.OpenCodeAlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -233,7 +233,12 @@ private fun SettingsServerRow(
             IconButton(onClick = { menuShown = true }, modifier = Modifier.size(48.dp)) {
                 OpenCodeIcon(SFSymbol.EllipsisCircle, contentDescription = stringResource(R.string.settings_servers_options_description, name))
             }
-            DropdownMenu(expanded = menuShown, onDismissRequest = { menuShown = false }) {
+            OpenCodeGlassMenu(
+                expanded = menuShown,
+                onDismissRequest = { menuShown = false },
+                modifier = Modifier.matchParentSize(),
+                maxHeight = 260.dp,
+            ) {
                 OpenCodeMenuItem(
                     text = { Text(stringResource(R.string.settings_servers_rename_menu)) },
                     leading = { OpenCodeIcon(SFSymbol.Pencil, contentDescription = null, size = OpenCodeMenuDefaults.iconSize) },

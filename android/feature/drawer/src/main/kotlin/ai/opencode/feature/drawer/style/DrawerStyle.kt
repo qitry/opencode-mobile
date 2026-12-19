@@ -8,8 +8,12 @@ import ai.opencode.core.ui.OpenCodeIconSize
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
+import ai.opencode.core.ui.openCodeHairline
+import ai.opencode.core.ui.openCodeTapTarget
 import ai.opencode.feature.drawer.R
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
@@ -37,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -49,12 +55,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -211,7 +222,9 @@ object DrawerTunables {
 
     // Spacing. The leading edge is derived (`rowEdge + textInset`).
     /** Row height. */
-    val rowHeight: Dp = 40.dp
+    val rowHeight: Dp = 36.dp
+    /** Row title line height. */
+    val rowLineHeight: TextUnit = 18.sp
     /** Gap between rows. */
     val rowGap: Dp = 0.dp
     /** Highlight from the sides. */
@@ -225,9 +238,9 @@ object DrawerTunables {
     /** Row text. */
     val rowFont: DrawerTextStyle = DrawerTextStyle.Subheadline
     /** Room above a header. */
-    val sectionAbove: Dp = 8.dp
+    val sectionAbove: Dp = 4.dp
     /** Header height. */
-    val sectionHeight: Dp = 28.dp
+    val sectionHeight: Dp = 24.dp
     /** Room below a header. */
     val sectionBelow: Dp = 0.dp
     /** Header text. */
@@ -274,7 +287,7 @@ object DrawerTunables {
     /** Pinned and Recents. */
     val sectionBreak: DrawerSectionBreak = DrawerSectionBreak.Header
     /** Gap between sections. */
-    val sectionGap: Dp = 8.dp
+    val sectionGap: Dp = 4.dp
     /** Unread and waiting tone. */
     val unreadTone: DrawerTone = DrawerTone.Primary
     /** Read weight. */
@@ -444,6 +457,55 @@ fun DrawerShortcutLabel(
 }
 
 /**
+ * A pinned drawer entry (Usage Insights, Server Info) above the session list: a compact card with
+ * a symbol, a semibold title and a 48 dp target.
+ */
+@Composable
+fun DrawerPinnedEntryRow(
+    title: String,
+    systemImage: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String = title,
+) {
+    val colors = OpenCodeTheme.colors
+    val shape = RoundedCornerShape(14.dp)
+    val fill = colors.text.copy(alpha = if (colors.isDark) 0.10f else 0.06f)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(shape)
+            .background(fill, shape)
+            .openCodeHairline(shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .openCodeTapTarget()
+            .padding(horizontal = 14.dp)
+            .clearAndSetSemantics {
+                this.contentDescription = contentDescription
+                role = Role.Button
+                onClick { onClick(); true }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OpenCodeIcon(
+            sfName = systemImage,
+            contentDescription = null,
+            size = 22.dp,
+            tint = colors.signal,
+        )
+        Text(
+            text = title,
+            style = OpenCodeTextStyles.headline.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+            color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
  * The Catch Up row's hold menu (Mark All as Read), offered only while [enabled]: a long press opens
  * [items]; a tap runs [onClick]. Session rows use `DrawerRowInteraction` instead. The menu's open
  * state is view-local.
@@ -587,3 +649,7 @@ internal const val XXXL_FONT_SCALE = 23f / 17f
 /** The drawer's canvas: the theme's plain canvas. */
 val OpenCodeColors.drawerCanvas: Color
     get() = canvas
+
+/** The frosted drawer panel's tint: mostly opaque so the glass stays readable. */
+val OpenCodeColors.drawerGlassTint: Color
+    get() = canvas.copy(alpha = if (isDark) 0.78f else 0.80f)

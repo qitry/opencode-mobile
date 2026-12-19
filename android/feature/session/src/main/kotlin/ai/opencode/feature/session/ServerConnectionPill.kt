@@ -3,6 +3,7 @@ package ai.opencode.feature.session
 import ai.opencode.core.R as CoreR
 import ai.opencode.core.strings.localized
 import ai.opencode.server.OpenCodeClientError
+import ai.opencode.core.ui.OpenCodeGlassMenu
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeMenuDefaults
 import ai.opencode.core.ui.OpenCodeMenuItem
@@ -10,7 +11,6 @@ import ai.opencode.core.ui.OpenCodeNotice
 import ai.opencode.core.ui.OpenCodeNoticeTone
 import ai.opencode.core.ui.SFSymbol
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -152,17 +152,19 @@ fun ServerConnectionPill(
                 }
                 .testTag("server-connection-pill"),
         )
-        DropdownMenu(expanded = menuShown && offersEdit, onDismissRequest = { menuShown = false }) {
-            SessionMenuContent {
-                OpenCodeMenuItem(
-                    text = editServerLabel,
-                    onClick = {
-                        menuShown = false
-                        onAction(ServerConnectionNotice.Action.editServer)
-                    },
-                    leading = { OpenCodeIcon(SFSymbol.Pencil, contentDescription = null, size = OpenCodeMenuDefaults.iconSize) },
-                )
-            }
+        OpenCodeGlassMenu(
+            expanded = menuShown && offersEdit,
+            onDismissRequest = { menuShown = false },
+            modifier = Modifier.matchParentSize(),
+        ) {
+            OpenCodeMenuItem(
+                text = editServerLabel,
+                onClick = {
+                    menuShown = false
+                    onAction(ServerConnectionNotice.Action.editServer)
+                },
+                leading = { OpenCodeIcon(SFSymbol.Pencil, contentDescription = null, size = OpenCodeMenuDefaults.iconSize) },
+            )
         }
     }
 }

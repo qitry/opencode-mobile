@@ -162,7 +162,27 @@ internal fun SubagentToolView(call: OpenCodeToolCall, subagents: Map<String, Tra
             AgentActivityGlyph(AgentGlyphState(childID, phase, needsInput = child?.needsInput == true), Modifier.clearAndSetSemantics {})
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TranscriptMetrics.compact)) {
-            Text(name, style = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.Medium), color = colors.text)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(TranscriptGlyphMetrics.spacing),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TranscriptGlyph(
+                    ToolGlyph.Subagent,
+                    style = OpenCodeTextStyles.subheadline,
+                    color = when {
+                        failed -> colors.danger
+                        running -> colors.secondaryText
+                        else -> colors.tertiaryText
+                    },
+                )
+                Text(
+                    name,
+                    Modifier.weight(1f, fill = false),
+                    style = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.Medium),
+                    color = colors.text,
+                )
+            }
             (child?.title ?: call.input.obj?.get("description")?.string)?.let {
                 Text(it, style = OpenCodeTextStyles.subheadline, color = colors.secondaryText)
             }
@@ -272,18 +292,24 @@ private fun InlineToolGroupHeaderLabel(header: InlineToolGroupHeader, expanded: 
 internal fun InlineToolGroupView(entry: TranscriptEntry, key: String, items: List<OpenCodeTranscriptItem>, subagents: Map<String, TranscriptSubagent>) {
     val context = LocalTranscriptRowContext.current
     val tools = remember(items) { InlineToolRow.flattened(items) }
+    val rows = remember(tools) { InlineToolRow.rows(tools) }
+    val directRows = remember(rows) { InlineToolRow.directRows(rows) }
+    if (directRows != null) {
+        Column {
+            ToolGroupMedia(entry)
+            for (row in directRows) InlineToolRowView(entry, row, subagents, direct = true)
+        }
+        return
+    }
     val disclosure = context.disclosure
     val groupStartsOpen = disclosure.verbosity != TranscriptVerbosity.Low
-    val images = entry.toolImageAttachments
     val header = InlineToolGroupHeader(tools)
-    val rows = InlineToolRow.rows(tools)
     val isExpanded = disclosure.isOpen(TranscriptDisclosureState.Kind.ToolGroups, key, groupStartsOpen)
     val toggle: () -> Unit = {
         disclosure.toggle(TranscriptDisclosureState.Kind.ToolGroups, key, entry.id, crossFades = true, startsOpen = groupStartsOpen)
     }
     val expandedLabel = stringResource(R.string.transcript_expanded)
     val collapsedLabel = stringResource(R.string.transcript_collapsed)
-    val toolImageLabel = stringResource(R.string.transcript_tool_image)
     Column {
         InlineToolGroupHeaderLabel(
             header,
@@ -301,28 +327,7 @@ internal fun InlineToolGroupView(entry: TranscriptEntry, key: String, items: Lis
                         },
                 ),
         )
-        if (images.isNotEmpty()) {
-            ToolImageMosaic(images, Modifier.padding(top = TranscriptMetrics.clustered)) { id ->
-                TranscriptImagePreview.fromAttachments(images, id, toolImageLabel, context.server)?.let { context.send(TranscriptAction.PreviewImage(it)) }
-            }
-        }
-        val server = context.server
-        val sessionID = context.sessionID
-        if (server != null && sessionID != null) {
-            for (call in entry.toolCalls) {
-                for ((row, app) in call.mcpApps) {
-                    key(call.callID, row) {
-                        McpAppView(
-                            app, server, context.directory, sessionID,
-                            onOpenLink = { context.send(TranscriptAction.LinkTapped(it)) },
-                            Modifier.padding(top = TranscriptMetrics.clustered),
-                        )
-                    }
-                }
-            }
-        }
-        val videos = entry.toolVideoReferences
-        if (videos.isNotEmpty()) AgentFileCards(videos, onOpen = { context.send(TranscriptAction.OpenFile(it)) })
+        ToolGroupMedia(entry)
         DisclosedBand(isExpanded && rows.isNotEmpty(), ruled = true) {
             Column {
                 for (row in rows) InlineToolRowView(entry, row, subagents)
@@ -332,16 +337,54 @@ internal fun InlineToolGroupView(entry: TranscriptEntry, key: String, items: Lis
 }
 
 @Composable
-private fun InlineToolRowView(entry: TranscriptEntry, row: InlineToolRow, subagents: Map<String, TranscriptSubagent>) {
+private fun ToolGroupMedia(entry: TranscriptEntry) {
+    val context = LocalTranscriptRowContext.current
+    val toolImageLabel = stringResource(R.string.transcript_tool_image)
+    val images = entry.toolImageAttachments
+    if (images.isNotEmpty()) {
+        ToolImageMosaic(images, Modifier.padding(top = TranscriptMetrics.clustered)) { id ->
+            TranscriptImagePreview.fromAttachments(images, id, toolImageLabel, context.server)?.let { context.send(TranscriptAction.PreviewImage(it)) }
+        }
+    }
+    val server = context.server
+    val sessionID = context.sessionID
+    if (server != null && sessionID != null) {
+        for (call in entry.toolCalls) {
+            for ((row, app) in call.mcpApps) {
+                key(call.callID, row) {
+                    McpAppView(
+                        app, server, context.directory, sessionID,
+                        onOpenLink = { context.send(TranscriptAction.LinkTapped(it)) },
+                        Modifier.padding(top = TranscriptMetrics.clustered),
+                    )
+                }
+            }
+        }
+    }
+    val videos = entry.toolVideoReferences
+    if (videos.isNotEmpty()) AgentFileCards(videos, onOpen = { context.send(TranscriptAction.OpenFile(it)) })
+}
+
+@Composable
+private fun InlineToolRowView(
+    entry: TranscriptEntry,
+    row: InlineToolRow,
+    subagents: Map<String, TranscriptSubagent>,
+    direct: Boolean = false,
+) {
     when (val kind = row.kind) {
-        // The subagent card stays a card, in the band.
+        // The subagent card stays a card, in the band or directly.
         is InlineToolRow.Kind.Tool if kind.call.isSubagent() -> {
-            SubagentToolView(kind.call, subagents, Modifier.padding(vertical = InlineRowMetrics.rowPadding))
+            SubagentToolView(
+                kind.call,
+                subagents,
+                if (direct) Modifier else Modifier.padding(vertical = InlineRowMetrics.rowPadding),
+            )
             ScriptLinks(entry, row)
         }
         is InlineToolRow.Kind.Notice -> InlineRowLabel(row, Modifier.semantics(mergeDescendants = true) {})
-        is InlineToolRow.Kind.Tool -> InlineRowDisclosure(entry, row, listOf(row.id to kind.call))
-        is InlineToolRow.Kind.Reads -> InlineRowDisclosure(entry, row, row.memberIDs.zip(kind.calls))
+        is InlineToolRow.Kind.Tool -> InlineRowDisclosure(entry, row, listOf(row.id to kind.call), startsExpanded = if (direct) true else null)
+        is InlineToolRow.Kind.Reads -> InlineRowDisclosure(entry, row, row.memberIDs.zip(kind.calls), startsExpanded = if (direct) true else null)
     }
 }
 
@@ -409,9 +452,10 @@ private fun InlineRowDisclosure(
     entry: TranscriptEntry,
     row: InlineToolRow,
     bodies: List<Pair<String, OpenCodeToolCall>>,
+    startsExpanded: Boolean? = null,
 ) {
     val disclosure = LocalTranscriptRowContext.current.disclosure
-    val startsOpen = row.startsOpen(disclosure.verbosity)
+    val startsOpen = startsExpanded ?: row.startsOpen(disclosure.verbosity)
     val expanded = disclosure.isOpen(Kind, row.id, startsOpen)
     val toggle = { disclosure.toggle(Kind, row.id, entry.id, crossFades = true, startsOpen = startsOpen) }
     val failedLabel = stringResource(R.string.transcript_tool_failed)
@@ -483,7 +527,7 @@ private fun chipRects(title: String, layout: TextLayoutResult): List<Rect> {
 }
 
 /**
- * The desktop's tool row: a muted name and a darker detail, no glyph; only commands are mono,
+ * The desktop's tool row: a tool glyph, a muted name and a darker detail; only commands are mono,
  * and only failures are marked, in red.
  */
 @Composable
@@ -492,8 +536,14 @@ private fun InlineRowLabel(row: InlineToolRow, modifier: Modifier = Modifier, on
     val style = OpenCodeTextStyles.subheadline
     Row(
         modifier.fillMaxWidth().padding(vertical = InlineRowMetrics.rowPadding),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(TranscriptGlyphMetrics.spacing),
     ) {
+        TranscriptGlyph(
+            ToolGlyph.symbolFor(row),
+            style = style,
+            color = if (row.isFailed) colors.danger else colors.secondaryText,
+            modifier = Modifier.padding(top = glyphFirstLineTop(style)),
+        )
         InlineRowText(row, style, onDetailFits)
     }
 }
@@ -723,24 +773,36 @@ private fun InlineQuestionView(entry: TranscriptEntry, id: String, call: OpenCod
                 onClick(if (expanded) hideQuestionLabel else showQuestionLabel) { toggle(); true }
             }
         val headerModifier = Modifier.fillMaxWidth().rowHitTarget(target = target)
-        if (isAccessibilityTextSize()) {
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = colors.secondaryText)) { append(lead) }
-                    if (!expanded && value != null) withStyle(SpanStyle(color = colors.text)) { append(" · $value") }
-                },
-                headerModifier,
+        Row(
+            headerModifier,
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(TranscriptGlyphMetrics.spacing),
+        ) {
+            TranscriptGlyph(
+                ToolGlyph.symbolFor("question"),
                 style = style,
+                color = colors.secondaryText,
+                modifier = Modifier.padding(top = glyphFirstLineTop(style)),
             )
-        } else {
-            // Top-aligned (one style, so the baselines agree): baseline alignment while
-            // AnimatedVisibility adds or drops its text crashes compose-ui 1.12.1 (b/549552303;
-            // see InlineToolGroupHeaderLabel).
-            Row(headerModifier) {
-                Text(lead, style = style, color = colors.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (value != null) {
-                    AnimatedVisibility(!expanded, Modifier.weight(1f, fill = false), enter = DisclosedTransition.enter, exit = DisclosedTransition.exit) {
-                        Text(" · $value", style = style, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (isAccessibilityTextSize()) {
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = colors.secondaryText)) { append(lead) }
+                        if (!expanded && value != null) withStyle(SpanStyle(color = colors.text)) { append(" · $value") }
+                    },
+                    Modifier.weight(1f, fill = false),
+                    style = style,
+                )
+            } else {
+                // Top-aligned (one style, so the baselines agree): baseline alignment while
+                // AnimatedVisibility adds or drops its text crashes compose-ui 1.12.1 (b/549552303;
+                // see InlineToolGroupHeaderLabel).
+                Row(Modifier.weight(1f, fill = false)) {
+                    Text(lead, style = style, color = colors.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (value != null) {
+                        AnimatedVisibility(!expanded, Modifier.weight(1f, fill = false), enter = DisclosedTransition.enter, exit = DisclosedTransition.exit) {
+                            Text(" · $value", style = style, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }

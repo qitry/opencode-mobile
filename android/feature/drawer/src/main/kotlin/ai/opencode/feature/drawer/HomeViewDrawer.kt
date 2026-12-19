@@ -28,6 +28,7 @@ import ai.opencode.core.ui.OpenCodeNoticePresence
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
+import ai.opencode.core.ui.openCodeGlassBlur
 import ai.opencode.core.ui.openCodeTapTarget
 import ai.opencode.core.ui.rememberHighContrast
 import ai.opencode.feature.drawer.list.DrawerListActions
@@ -57,9 +58,10 @@ import ai.opencode.feature.drawer.style.DrawerHeaderBackdrop
 import ai.opencode.feature.drawer.style.DrawerMetrics
 import ai.opencode.feature.drawer.style.DrawerSectionBreak
 import ai.opencode.feature.drawer.style.DrawerTunables
+import ai.opencode.feature.drawer.style.drawerGlassTint
+import ai.opencode.feature.drawer.serverinfo.ServerInfoEntryRow
 import ai.opencode.feature.drawer.switcher.ServerFlowTitle
 import ai.opencode.feature.drawer.usage.UsageInsightsEntryRow
-import ai.opencode.feature.drawer.usage.UsageInsightsPage
 import ai.opencode.feature.session.ComposerTunables
 import ai.opencode.feature.settings.whatsnew.WhatsNewFeature
 import ai.opencode.feature.voice.FloatingCallCenter
@@ -70,7 +72,6 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,6 +89,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.shape.RoundedCornerShape
 import ai.opencode.core.ui.OpenCodeAlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -105,6 +107,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -244,17 +247,6 @@ fun HomeDrawer(
             throw cancel
         }
     }
-    // Usage Insights over the list, with the same predictive back as Archived.
-    val usageTransition = rememberArchivedTransition(viewState.showsUsageInsights, reducedMotion)
-    PredictiveBackHandler(enabled = viewState.showsUsageInsights) { events ->
-        try {
-            events.collect { usageTransition.back.snapTo(it.progress) }
-            viewState.showsUsageInsights = false
-        } catch (cancel: CancellationException) {
-            usageTransition.back.animateTo(0f, MotionRole.Layout.animation(MotionPhase.Enter, reducedMotion))
-            throw cancel
-        }
-    }
     BackHandler(enabled = selection.isActive) { selection.clear() }
     // The bar keeps its last count while it leaves.
     var shownCount by remember { mutableIntStateOf(0) }
@@ -263,7 +255,6 @@ fun HomeDrawer(
         if (!isDrawerVisible) {
             selection.clear()
             viewState.showsArchived = false
-            viewState.showsUsageInsights = false
         }
     }
     // Archived's count is fetched each time the drawer shows, so another client's archiving shows too.
@@ -276,16 +267,19 @@ fun HomeDrawer(
             selection.clear()
             store.send(HomeFeature.Action.InboxSidebar(InboxSidebarFeature.Action.ArchivedSearchChanged("")))
             store.send(HomeFeature.Action.InboxSidebar(InboxSidebarFeature.Action.ArchivedListRequested))
-            viewState.showsUsageInsights = false
             viewState.showsArchived = true
         }
     }
     val openUsageInsights: () -> Unit = remember(viewState) {
         {
-            selection.clear()
-            viewState.endSearch()
             viewState.showsArchived = false
-            viewState.showsUsageInsights = true
+            viewState.openUsageInsights()
+        }
+    }
+    val openServerInfo: () -> Unit = remember(viewState) {
+        {
+            viewState.showsArchived = false
+            viewState.openServerInfo()
         }
     }
 
@@ -326,10 +320,11 @@ fun HomeDrawer(
         )
     }
 
+    val drawerShape = if (viewState.usesSidebar) RectangleShape else RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
     Box(
         modifier
             .fillMaxSize()
-            .background(colors.canvas)
+            .openCodeGlassBlur(shape = drawerShape, tint = colors.drawerGlassTint, blurRadius = 26.dp, hairline = true)
             // TalkBack reads top to bottom, list and bottom bar: the title and search, the list,
             // then New Session and Settings. The bands lie over the full-height list, so without an
             // order TalkBack read the controls first.
@@ -339,10 +334,9 @@ fun HomeDrawer(
             top = headerHeight.dp + DrawerTunables.topGap,
             bottom = controlsHeight.dp + insetBottom + footerBottom + DrawerTunables.bottomGap,
         )
-        // TalkBack reads only the page while Archived or Usage Insights covers the list and its title band.
-        val beneathPage = (if (viewState.showsArchived || viewState.showsUsageInsights) Modifier.clearAndSetSemantics {} else Modifier)
+        // TalkBack reads only the page while Archived covers the list and its title band.
+        val beneathPage = (if (viewState.showsArchived) Modifier.clearAndSetSemantics {} else Modifier)
             .archivedBeneath(archivedTransition, reducedMotion)
-            .archivedBeneath(usageTransition, reducedMotion)
         // Inbox Sidebar: the sessions as an inbox.
         if (inboxSidebarOn) InboxSidebarList(
             store = store,
@@ -395,6 +389,7 @@ fun HomeDrawer(
                 opaque = highContrast,
                 safeTop = insetTop,
                 scrollState = viewState.headerScroll,
+                background = if (highContrast) colors.canvas else colors.drawerGlassTint,
                 modifier = Modifier.matchParentSize(),
             )
             Column(
@@ -430,27 +425,18 @@ fun HomeDrawer(
                         )
                     }
                 }
-                Box(
+                Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = DrawerMetrics.rowEdge)
                         .padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    UsageInsightsEntryRow(onClick = openUsageInsights)
+                    UsageInsightsEntryRow(onClick = openUsageInsights, modifier = Modifier.weight(1f))
+                    ServerInfoEntryRow(server = current, onClick = openServerInfo, modifier = Modifier.weight(1f))
                 }
             }
         }
-
-        if (viewState.showsUsageInsights || usageTransition.isVisible) UsageInsightsPage(
-            server = current,
-            onBack = { viewState.showsUsageInsights = false },
-            onOpenSession = { sessionID ->
-                viewState.showsUsageInsights = false
-                viewState.selectSession(sessionID)
-            },
-            contentPadding = PaddingValues(top = insetTop + DrawerHeaderTop, bottom = listPadding.calculateBottomPadding()),
-            modifier = Modifier.archivedPage(usageTransition, reducedMotion).swallowingTouches(),
-        )
 
         if (viewState.showsArchived || archivedTransition.isVisible) ArchivedPage(
             store = store,
@@ -501,6 +487,7 @@ fun HomeDrawer(
                 opaque = hardBottomEdge,
                 reach = controlsReach,
                 insetBottom = insetBottom,
+                background = if (hardBottomEdge) colors.canvas else colors.drawerGlassTint,
                 modifier = Modifier.matchParentSize(),
             )
             Column(
@@ -625,7 +612,7 @@ private fun DrawerNewSessionButton(enabled: Boolean, onClick: () -> Unit) {
 }
 
 /** Takes the touches that land on this band, so nothing beneath it reacts. */
-private fun Modifier.swallowingTouches(): Modifier = pointerInput(Unit) {
+internal fun Modifier.swallowingTouches(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) awaitPointerEvent()
     }
@@ -668,53 +655,45 @@ private fun DrawerFooterTrailing(
                 Box(Modifier.size(ComposerTunables.buttonDiameter.dp).floatingCallDrawerButton())
             }
         }
-        Surface(
-            shape = OpenCodeShape.capsule,
-            color = OpenCodeSurfaces.color,
-            border = OpenCodeSurfaces.border,
-            shadowElevation = OpenCodeSurfaces.raisedShadow,
-            contentColor = OpenCodeTheme.colors.text,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AnimatedVisibility(
-                    visible = offersCall && showsCall,
-                    // The call button comes on layout and goes on collapse.
-                    enter = if (reducedMotion) {
-                        fadeIn(MotionRole.Layout.animation(reduceMotion = true))
-                    } else {
-                        expandHorizontally(MotionRole.Layout.animation(visibilityThreshold = IntSize.VisibilityThreshold), expandFrom = Alignment.End) +
-                            fadeIn(MotionRole.Layout.animation())
-                    },
-                    exit = if (reducedMotion) {
-                        fadeOut(MotionRole.Layout.animation(MotionPhase.Exit, reduceMotion = true))
-                    } else {
-                        shrinkHorizontally(MotionRole.Layout.animation(MotionPhase.Exit, visibilityThreshold = IntSize.VisibilityThreshold), shrinkTowards = Alignment.End) +
-                            fadeOut(MotionRole.Layout.animation(MotionPhase.Exit))
-                    },
-                ) {
-                    OpenCodeIconButton(
-                        symbol = SFSymbol.PhoneFill,
-                        contentDescription = stringResource(R.string.drawer_start_voice_call_description),
-                        onClick = {
-                            // The orb breaks out of this button, not the composer's under the drawer.
-                            center.breakoutFrom = center.drawerCallButton
-                            store.send(HomeFeature.Action.DrawerCallTapped)
-                        },
-                        style = OpenCodeIconButtonStyle.Standard,
-                        size = square,
-                        enabled = !disconnected,
-                        modifier = Modifier.testTag("drawer-call"),
-                    )
-                }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AnimatedVisibility(
+                visible = offersCall && showsCall,
+                // The call button comes on layout and goes on collapse.
+                enter = if (reducedMotion) {
+                    fadeIn(MotionRole.Layout.animation(reduceMotion = true))
+                } else {
+                    expandHorizontally(MotionRole.Layout.animation(visibilityThreshold = IntSize.VisibilityThreshold), expandFrom = Alignment.End) +
+                        fadeIn(MotionRole.Layout.animation())
+                },
+                exit = if (reducedMotion) {
+                    fadeOut(MotionRole.Layout.animation(MotionPhase.Exit, reduceMotion = true))
+                } else {
+                    shrinkHorizontally(MotionRole.Layout.animation(MotionPhase.Exit, visibilityThreshold = IntSize.VisibilityThreshold), shrinkTowards = Alignment.End) +
+                        fadeOut(MotionRole.Layout.animation(MotionPhase.Exit))
+                },
+            ) {
                 OpenCodeIconButton(
-                    symbol = SFSymbol.GearshapeFill,
-                    contentDescription = stringResource(CoreR.string.common_settings),
-                    onClick = onOpenSettings,
+                    symbol = SFSymbol.PhoneFill,
+                    contentDescription = stringResource(R.string.drawer_start_voice_call_description),
+                    onClick = {
+                        // The orb breaks out of this button, not the composer's under the drawer.
+                        center.breakoutFrom = center.drawerCallButton
+                        store.send(HomeFeature.Action.DrawerCallTapped)
+                    },
                     style = OpenCodeIconButtonStyle.Standard,
                     size = square,
-                    modifier = Modifier.testTag("drawer-settings"),
+                    enabled = !disconnected,
+                    modifier = Modifier.testTag("drawer-call"),
                 )
             }
+            OpenCodeIconButton(
+                symbol = SFSymbol.GearshapeFill,
+                contentDescription = stringResource(CoreR.string.common_settings),
+                onClick = onOpenSettings,
+                style = OpenCodeIconButtonStyle.Standard,
+                size = square,
+                modifier = Modifier.testTag("drawer-settings"),
+            )
         }
     }
 }

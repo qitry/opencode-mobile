@@ -426,3 +426,8 @@ and `ellipsis` (every overflow menu) is the vertical `more_vert`, as on other An
 - `OpenCodeGlassBackdrop` wraps the app root once: marks app content as a Haze source, provides the in-window `OpenCodeGlassMenu` overlay host (blurred backdrop, anchored glass card, iOS spring, Back/outside dismiss) and the root blur state.
 - `Modifier.openCodeGlassBlur` / `openCodeGlassSurface` / `OpenCodeGlassCard` draw Haze blur + tint + optional hairline; `OpenCodeGlassBlurHost(background, overlay)` creates a sibling local Haze source so in-content overlays (drawer panel, in-window sheets) get real blur instead of tint-only. High contrast falls back to opaque canvas.
 - `OpenCodeMenuItem` is iOS-styled (44 dp rows, 14 dp horizontal padding, 20 dp icon, 12 dp gap, optional subtitle/destructive, rounded press highlight); `OpenCodeMenuDivider` is inset. `OpenCodeButtonMenu` now delegates to the glass menu host.
+
+## Android divergence (round 4 fixes)
+
+- `OpenCodeGlassMenu` blurs only its own card (`hazeBlur(..., expandLayerBounds = false)` clipped to card shape); the full-page blur/scrim layer is removed and outside taps land on a transparent dismiss layer. Added `scrollable` flag so list-backed menus (model picker) scroll internally without nested-scroll crashes.
+- Glass tints lowered across `openCodeGlassBlur` (0.44 light / 0.46 dark) and menus (0.46/0.48); `hazeBlur` uses `expandLayerBounds = false` to avoid unblurred edge bands.

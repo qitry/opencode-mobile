@@ -81,12 +81,12 @@ class SystemIntegrationTests {
         val entry = state.systemPublication.systemDirectoryEntry
         assertEquals(serverKey, entry.key)
         // The server's name, as the drawer shows it: never an address.
-        assertEquals("Saved", entry.name)
+        assertEquals("Server", entry.name)
         val unnamed = HomeFeature.State(
             OpenCodeServer(url = "http://192.168.1.20:4096", username = "kit", password = "test", name = null),
             snapshot(emptyList(), emptyList()),
         )
-        assertEquals("Server 20", unnamed.systemPublication.systemDirectoryEntry.name)
+        assertEquals("Server", unnamed.systemPublication.systemDirectoryEntry.name)
         assertEquals(listOf("ses_newer", "ses_loose", "ses_older"), entry.sessions.map { it.id })
         assertEquals(listOf("app", null, "docs"), entry.sessions.map { it.projectName })
         assertEquals(listOf("ses_older"), entry.pinnedIDs)

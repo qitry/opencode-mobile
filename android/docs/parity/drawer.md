@@ -173,3 +173,9 @@ Total: 554 drawer tests (Gradle), all passing.
 - Pinned Usage Insights and Server Info entries are enlarged 52 dp cards side by side; both open full-screen pages above Home/Settings/drawer with predictive back. Settings root also lists both entries.
 - Usage Insights estimates costs from models.dev (`api.json`, cached 24 h in `models-dev-pricing.json`) when the server gives no cost: input/output/reasoning/cache read/cache write per 1M tokens, with estimated/unpriced badges and unknown-model notes; actual server cost always wins.
 - Server Info page reuses `ServerDetailsFeature` for connection info, version, MCP connect/disconnect/sign-in, accounts and skills.
+
+## Android divergence (round 4 fixes)
+
+- Pinned Usage Insights and Server Info entries stack vertically (one full-width 52 dp row each), not side by side.
+- Usage Insights and Server Info pages use solid canvas backgrounds (no ineffective page-root glass blur), top content padding 16 dp below the status-bar-aware top bar.
+- Drawer tint lowered to 0.44 light / 0.48 dark; header/footer washes reduced to 0.20 canvas alpha so Haze blur remains visible; `DrawerButton` is a transparent icon button with no glass background.

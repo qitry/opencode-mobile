@@ -172,3 +172,7 @@ German stamps writing “08:24” for iOS's “8:24” (`followsTheLocale`).
 - Every tool call, subagent, question and thought header has an optical-proportion icon (`TranscriptGlyph`: font size × 1.1, sp-aware, 0.5 dp offset) mapped by tool type with an existing-symbol fallback.
 - Thoughts stream expanded; when a thought completes it auto-collapses unless the reader manually toggled it (manual choice persists). Completed history thoughts start collapsed.
 - A lone tool call or lone completed subagent renders directly without a collapsible group header (`InlineToolRow.directRows`); multiple tools/subagents still group.
+
+## Android divergence (round 4 fixes)
+
+- A lone tool call / single-call read / subagent renders via `DirectInlineToolRow`: icon + label + body always visible directly, no disclosure state, no fold arrow or group header, regardless of verbosity or saved disclosure choices. Multiple tools/reads/subagents still use the collapsible `Used N` group.

@@ -185,3 +185,9 @@ iOS's last resort); a stopped recording's mic was stopped twice when a newer pre
 - Leading controls: `+`, Agent and Model are 2 dp apart visually (48 dp targets kept); chip padding 6 dp, gap 4 dp. Agent chip/menu rows show an agent icon plus chevron/checkmark.
 - Context button opens on press-down and renders a glass menu card with the shared `ContextBreakdown`; the thinking-level slider uses a gradient track, glowing orb thumb, level labels, drag bubble and spring snap.
 - Model picker is an anchored 320 dp glass menu with search, favorites, recents and provider groups (44 dp rows); thinking level is no longer shown there. The legacy morph controller remains only for unowned sheet/header callers.
+
+## Android divergence (round 4 fixes)
+
+- Model picker menu uses `OpenCodeGlassMenu(scrollable = false)` so its `LazyColumn` owns scrolling (fixes nested vertical-scroll crash) and skips intrinsic width measurement.
+- Agent chip/menu rows drop the agent icon; chip shows name + chevron, menu rows show title + trailing checkmark. Leading controls (`+`, Agent, Model) are explicitly start-aligned with 2 dp gaps.
+- Menus blur only their own glass card (no full-page blur); outside tap catcher is transparent. Context button card stays scrollable.

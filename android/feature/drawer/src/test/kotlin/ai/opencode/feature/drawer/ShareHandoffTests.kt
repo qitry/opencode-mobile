@@ -165,7 +165,7 @@ class ShareInboxFeatureTests {
         state = state.copy(pinnedSessionKeys = listOf(state.sessionKey(target.id)), search = "no match")
         val targets = state.shareTargets
         assertEquals(server.persistenceID, targets.serverID)
-        assertEquals("localhost:4096", targets.serverName)
+        assertEquals("Server", targets.serverName)
         assertEquals(current.id, targets.lastViewedSessionID)
         assertEquals(listOf(target.id), targets.pinned.map { it.id })
         assertEquals("Other", targets.pinned.firstOrNull()?.projectName)

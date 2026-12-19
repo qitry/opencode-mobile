@@ -196,3 +196,9 @@ call `skipReceivedActions()`/`settle()` before moving a clock or opening a gate 
 - Header: `SessionHeaderBackdrop` is pure Haze progressive blur with no colour scrim (full through the status bar, fading to none at the band bottom); only high contrast falls back to opaque canvas. Header buttons (drawer, menu, back, floating controls) are 48 dp glass circles using `openCodeGlassBlur`.
 - Menus: session ⋮ (including export and delete), attachment, folder ancestors and server-pill menus use the in-window `OpenCodeGlassMenu` (Haze-blurred background, anchored glass card, iOS spring).
 - Session Info sheet uses glass blur and its context row opens a 58%-height glass `SessionContextDetailSheet` reusing `ContextBreakdown`; dismissing returns to Session Info.
+
+## Android divergence (round 4 fixes)
+
+- Header buttons (`GlassHeaderButton`, `DrawerButton`) are fully transparent 48 dp icon buttons over the pure progressive-blur header; no tint, shadow, hairline or blur background shape.
+- Session Info and context sub-sheet tints lowered (dark 0.42 / light 0.44) and M3 bottom-sheet containers made transparent so real Haze blur shows without opaque fringes.
+- `SessionContextDetailSheet` adds Used / Limit / Remaining summary with exact tokens and percentages, a detailed Input / Cache read / Cache write / Output / Reasoning / Free breakdown table with colored markers, unknown state and total formula note.

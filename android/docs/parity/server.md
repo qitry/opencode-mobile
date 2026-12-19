@@ -144,3 +144,7 @@ Total: 321 `:server` tests (`./gradlew :server:testDebugUnitTest`; 2 skipped: op
 ## Android divergence (round 3 server naming)
 
 - `OpenCodeServer.friendlyName(among)` / `displayName` / `defaultName` never derive a default name from URL, host, tailnet, Bonjour or reverse DNS; unnamed servers use `randomServerName` (CamelCase adjective+noun, unique among saved servers). Saved/manual/paired servers persist a generated name; `friendlyServerName(address)` remains available as a standalone helper but is not used for server defaults.
+
+## Android divergence (round 4 fix)
+
+- Display paths are deterministic from the persisted `name` only: unnamed transient servers show the fixed localized fallback (`server_friendly_name_fallback` = "Server"), never a random name or address. Random CamelCase names are generated once when adding a manual server, completing pairing, or migrating existing unnamed saved servers, and are persisted.

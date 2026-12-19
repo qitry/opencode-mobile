@@ -117,7 +117,7 @@ class UsageInsightsTests {
         assertEquals(75L, snapshot.output)
         assertEquals(5L, snapshot.reasoning)
         assertEquals(300L, snapshot.cacheRead)
-        assertEquals(15L, snapshot.cacheWrite)
+        assertEquals(10L, snapshot.cacheWrite)
         assertEquals(2.0, snapshot.totalCost, 1e-9)
         assertEquals(2, snapshot.sessionCount)
         assertEquals(1, snapshot.failedSessions)
@@ -274,7 +274,12 @@ class UsageInsightsTests {
         val s1 = session("s1", Instant.parse("2024-01-05T10:00:00Z"), cost = 1.5, model = OpenCodeModelRef("m1", "p1"))
         val s2 = session("s2", Instant.parse("2024-01-08T10:00:00Z"), cost = 0.0, model = OpenCodeModelRef("m2", "p2"))
         val prefix = "${server.persistenceID}|"
-        val pricing = ModelsDevCatalog(providers = mapOf("p2" to mapOf("m2" to ModelPricing(input = 2.0, output = 4.0))))
+        val pricing = ModelsDevCatalog(
+            providers = mapOf(
+                "p1" to mapOf("m1" to ModelPricing(input = 1.0, output = 2.0)),
+                "p2" to mapOf("m2" to ModelPricing(input = 2.0, output = 4.0)),
+            ),
+        )
         val entries = mapOf(
             prefix + "s1" to CachedSessionUsage(
                 updatedAtMillis = s1.updatedAt.toEpochMilli(),

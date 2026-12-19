@@ -15,6 +15,7 @@ import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.collectState
 import ai.opencode.core.ui.AlertTextFields
 import ai.opencode.core.ui.OpenCodeIcon
+import ai.opencode.core.ui.OpenCodeMenuItem
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.RollingNumber
@@ -61,7 +62,6 @@ import androidx.compose.foundation.verticalScroll
 import ai.opencode.core.ui.OpenCodeAlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
@@ -606,14 +606,16 @@ private fun ExportTile(inFlight: Boolean, isBusy: Boolean, onExport: (OpenCodeEx
             SessionSheetTile(title = exportLabel, symbol = SFSymbol.SquareAndArrowUp, inFlight = inFlight, dimmed = isBusy && !inFlight, symbolChanges = false)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            for (format in OpenCodeExportFormat.entries) {
-                DropdownMenuItem(
-                    text = { Text(if (format == OpenCodeExportFormat.Markdown) stringResource(R.string.session_export_markdown) else stringResource(R.string.session_export_json)) },
-                    onClick = {
-                        expanded = false
-                        onExport(format)
-                    },
-                )
+            SessionMenuContent {
+                for (format in OpenCodeExportFormat.entries) {
+                    OpenCodeMenuItem(
+                        text = if (format == OpenCodeExportFormat.Markdown) stringResource(R.string.session_export_markdown) else stringResource(R.string.session_export_json),
+                        onClick = {
+                            expanded = false
+                            onExport(format)
+                        },
+                    )
+                }
             }
         }
     }

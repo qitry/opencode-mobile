@@ -21,6 +21,7 @@ import ai.opencode.feature.transcript.markdown.InlineRun
 import ai.opencode.feature.transcript.markdown.InlineText
 import ai.opencode.feature.transcript.markdown.OpenCodeMarkdownBlock
 import ai.opencode.feature.transcript.markdown.OpenCodeMarkdownBlock.Kind
+import ai.opencode.feature.transcript.rows.TranscriptFonts
 import ai.opencode.feature.transcript.selection.LocalTranscriptReplySelection
 import ai.opencode.feature.transcript.selection.TranscriptSelectionLeafKey
 import ai.opencode.server.model.AgentFileReference
@@ -57,6 +58,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -116,13 +118,15 @@ private fun BlockContent(kind: Kind, grown: List<TranscriptTextReveal.Arrival>, 
         is Kind.Blockquote -> Box(
             Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(TranscriptMetrics.controlCornerRadius))
+                .background(colors.codeBand.copy(alpha = colors.codeBand.alpha * 0.7f))
                 .drawBehind {
                     drawRoundRect(
-                        colors.secondaryText.copy(alpha = colors.secondaryText.alpha * 0.5f),
+                        colors.secondaryText.copy(alpha = colors.secondaryText.alpha * 0.55f),
                         Offset.Zero, Size(3.dp.toPx(), size.height), CornerRadius(2.dp.toPx()),
                     )
                 }
-                .padding(start = TranscriptMetrics.standard, top = TranscriptMetrics.compact, bottom = TranscriptMetrics.compact),
+                .padding(start = TranscriptMetrics.standard, end = TranscriptMetrics.compact, top = TranscriptMetrics.clustered, bottom = TranscriptMetrics.clustered),
         ) {
             BlockText(kind, kind.text, style.bodyStyle, colors.secondaryText, grown, isGrowingTail, selection, tonesBody = false)
         }
@@ -150,29 +154,49 @@ private fun BlockContent(kind: Kind, grown: List<TranscriptTextReveal.Arrival>, 
                 )
             }
             val source = kind.code.source
+            val language = remember(kind.code.language) { kind.code.language?.trim()?.takeIf { it.isNotEmpty() } }
             // The copy button covers the first line, which scrolls out from under it.
             val firstLineEnd = remember { mutableIntStateOf(0) }
             val firstLineBottom = remember { mutableFloatStateOf(Float.MAX_VALUE) }
+            val headerHeight = remember { mutableIntStateOf(0) }
             val copyButtonRoom = OpenCodeMinTapTarget - TranscriptBandStyle.horizontalPadding
             MarkdownBand(
                 bandModifier = drag,
-                action = { CodeCopyButton(source, { firstLineBottom.floatValue }) { send(TranscriptAction.CopyTextTapped(it)) } },
+                action = {
+                    CodeCopyButton(source, { firstLineBottom.floatValue + headerHeight.intValue }) { send(TranscriptAction.CopyTextTapped(it)) }
+                },
             ) {
-                QuoteSelectionContainer(kind, inReply = selection != null) {
-                    ArrivingText(
-                        text, grown, MarkdownStyle.codeTextStyle(style.tuning.codeLeading), colors.text,
-                        modifier = Modifier.layout { measurable, constraints ->
-                            val placeable = measurable.measure(constraints)
-                            val width = maxOf(placeable.width, firstLineEnd.intValue + copyButtonRoom.roundToPx())
-                            layout(width, placeable.height) { placeable.place(0, 0) }
-                        },
-                        softWrap = false, selectionKey = selection,
-                        onTextLayout = {
-                            firstLineEnd.intValue = it.getLineRight(0).roundToInt()
-                            // The only line sits centred in the block, so the whole corner is covered.
-                            firstLineBottom.floatValue = if (it.lineCount > 1) it.getLineBottom(0) else Float.MAX_VALUE
-                        },
-                    )
+                Column {
+                    if (language != null) {
+                        Text(
+                            language,
+                            Modifier
+                                .padding(end = OpenCodeMinTapTarget, bottom = TranscriptMetrics.compact)
+                                .onSizeChanged { headerHeight.intValue = it.height },
+                            style = TranscriptFonts.toolFont,
+                            color = colors.tertiaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    QuoteSelectionContainer(kind, inReply = selection != null) {
+                        ArrivingText(
+                            text, grown, MarkdownStyle.codeTextStyle(style.tuning.codeLeading), colors.text,
+                            modifier = Modifier.layout { measurable, constraints ->
+                                val placeable = measurable.measure(constraints)
+                                val width = maxOf(placeable.width, firstLineEnd.intValue + copyButtonRoom.roundToPx())
+                                layout(width, placeable.height) { placeable.place(0, 0) }
+                            },
+                            softWrap = false, selectionKey = selection,
+                            showStreamingCaret = isGrowingTail,
+                            streamingLineHighlight = isGrowingTail,
+                            onTextLayout = {
+                                firstLineEnd.intValue = it.getLineRight(0).roundToInt()
+                                // The only line sits centred in the block, so the whole corner is covered.
+                                firstLineBottom.floatValue = if (it.lineCount > 1) it.getLineBottom(0) else Float.MAX_VALUE
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -232,7 +256,12 @@ private fun BlockText(
         MarkdownPresentation.present(shownInline, options, style, sessionLinks.targets, density, listener, siteIcon)
     }
     QuoteSelectionContainer(kind, inReply = selection != null, modifier) {
-        ArrivingText(presented, presented.mapArrivals(grown), textStyle, tint, selectionKey = selection, onTextLayout = onTextLayout)
+        ArrivingText(
+            presented, presented.mapArrivals(grown), textStyle, tint,
+            selectionKey = selection,
+            showStreamingCaret = isGrowingTail,
+            onTextLayout = onTextLayout,
+        )
     }
     ReportsSessionLinks(presented.sessionIDs)
     val fetchable = presented.fetchableLinks

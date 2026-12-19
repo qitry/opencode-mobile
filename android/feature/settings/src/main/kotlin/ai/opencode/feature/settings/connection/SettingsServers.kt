@@ -4,6 +4,8 @@ import ai.opencode.core.ui.OpenCodeTextField
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.AlertTextFields
 import ai.opencode.core.ui.OpenCodeIcon
+import ai.opencode.core.ui.OpenCodeMenuDefaults
+import ai.opencode.core.ui.OpenCodeMenuItem
 import ai.opencode.core.R as CoreR
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
@@ -30,7 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import ai.opencode.core.ui.OpenCodeAlertDialog
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -233,26 +234,26 @@ private fun SettingsServerRow(
                 OpenCodeIcon(SFSymbol.EllipsisCircle, contentDescription = stringResource(R.string.settings_servers_options_description, name))
             }
             DropdownMenu(expanded = menuShown, onDismissRequest = { menuShown = false }) {
-                DropdownMenuItem(
+                OpenCodeMenuItem(
                     text = { Text(stringResource(R.string.settings_servers_rename_menu)) },
-                    leadingIcon = { OpenCodeIcon(SFSymbol.Pencil, contentDescription = null) },
+                    leading = { OpenCodeIcon(SFSymbol.Pencil, contentDescription = null, size = OpenCodeMenuDefaults.iconSize) },
                     onClick = {
                         menuShown = false
                         onRename()
                     },
                 )
-                DropdownMenuItem(
+                OpenCodeMenuItem(
                     text = { Text(stringResource(R.string.settings_servers_edit_menu)) },
-                    leadingIcon = { OpenCodeIcon(SFSymbol.SliderHorizontal3, contentDescription = null) },
+                    leading = { OpenCodeIcon(SFSymbol.SliderHorizontal3, contentDescription = null, size = OpenCodeMenuDefaults.iconSize) },
                     onClick = {
                         menuShown = false
                         onEdit()
                     },
                 )
                 val red = OpenCodeTheme.colors.destructive
-                DropdownMenuItem(
+                OpenCodeMenuItem(
                     text = { Text(stringResource(R.string.settings_servers_remove_menu), color = red) },
-                    leadingIcon = { OpenCodeIcon(SFSymbol.Trash, contentDescription = null, tint = red) },
+                    leading = { OpenCodeIcon(SFSymbol.Trash, contentDescription = null, size = OpenCodeMenuDefaults.iconSize, tint = red) },
                     onClick = {
                         menuShown = false
                         onRemove()

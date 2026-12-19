@@ -512,7 +512,6 @@ internal fun ModelPickerState.onePickerSnapshotSections(sections: List<ModelPick
         }
         val duplicateShortNames = section.models.groupingBy { it.shortName }.eachCount().filterValues { it > 1 }.keys
         val rows = section.models.map { model ->
-            val scale = ModelLevelScale(model.variants)
             val parsed = OnePickerCatalog.parsedSearchLevel(query, model)
             val shown = if (parsed.matched) parsed.level else rememberedLevel(model)
             val providerTitle = model.providerTitle
@@ -529,13 +528,8 @@ internal fun ModelPickerState.onePickerSnapshotSections(sections: List<ModelPick
                 isCurrent = isPrimaryCurrent,
                 isFavorite = model.id in favorites,
                 inFavoritesSection = section.kind == ModelPickerSection.Kind.Favorites,
-                isAdjustable = scale.isAdjustable,
                 shownLevel = shown,
-                levelLabel = ModelLevelScale.label(shown),
-                hasParsedSearchLevel = parsed.matched,
-                showsArc = OnePickerTunables.ROW_SHOWS_ARC,
                 rowHeight = OnePickerTunables.ROW_HEIGHT,
-                levelAlpha = OnePickerTunables.LEVEL_ALPHA,
             )
         }
         OnePickerSectionSnapshot(section.id, section.title, rows)
@@ -582,7 +576,6 @@ private fun OnePickerPanelContent(
         controller.frozenSections = catalog.sections
         onPickModelAndClose(item.model, item.shownLevel)
     }
-    listActions.onPickLevel = { model, level -> onEvent(ModelPickerEvent.ModelRowLevelChanged(model, level)) }
     listActions.onToggleFavorite = { onEvent(ModelPickerEvent.ToggleFavoriteModel(it)) }
     listActions.onToggleShowAllModels = { onEvent(ModelPickerEvent.ShowAllModelsToggled) }
     listActions.onBeginSheetDrag = { if (!isSheetFallback) controller.beginDrag() }

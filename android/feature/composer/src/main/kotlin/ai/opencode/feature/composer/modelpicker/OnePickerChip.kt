@@ -5,6 +5,7 @@ import ai.opencode.core.motion.MotionRollDirection
 import ai.opencode.core.motion.MotionTransition
 import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.ui.OpenCodeIcon
+import ai.opencode.core.ui.OpenCodeSurfaces
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
@@ -18,78 +19,65 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 
 /**
- * One Picker's composer chip, the provider's mark, the short model name and the level word dimmed
- * ([OnePickerTunables.LEVEL_ALPHA]), left off at the model's default level and whenever the name and
- * the model's longest level word don't fit together, so the name is never cut off for it. A tap
- * opens One Picker. The name rolls (a few dp of travel, a slight scale and blur) only when [ModelKey] changes, so a level change rolls the word alone, and
- * the chip's width eases with them; neither animates while the picker is shown. Its root-dp frame
- * goes to [OnePickerController.chipFrame].
+ * One Picker's composer chip: the provider's mark, the short model name and a chevron in a subtle
+ * rounded background. A tap opens One Picker. The name rolls (a few dp of travel, a slight scale
+ * and blur) only when [ModelKey] changes, and the chip's width eases with it; neither animates
+ * while the picker is shown. Its root-dp frame goes to [OnePickerController.chipFrame].
  *
- * TalkBack: one "Choose model" button whose value is the name and level, shown or not; on an
- * adjustable model it is also a slider whose steps send [ModelPickerEvent.ModelRowLevelChanged]. Material 3 Expressive:
- * no button chrome of its own, as the composer's other chips.
+ * TalkBack: one "Choose model" button whose value is the model name.
  *
  * [targetDrop]: how far its target sits below its ink (the composer's `pickerTargetDrop`).
- * [besideAgent]: the chip shares the row with the agent chip and leaves its effort level off.
  */
 @Composable
 fun OnePickerChip(
     state: ModelPickerState,
     controller: OnePickerController,
-    onEvent: (ModelPickerEvent) -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     isEnabled: Boolean = true,
     targetDrop: Dp = 0.dp,
-    besideAgent: Boolean = false,
 ) {
     val reduceMotion = rememberReduceMotion()
     val density = LocalDensity.current
     val chooseModelDescription = stringResource(R.string.composer_model_choose_description)
     val key = OnePickerChip.ModelKey(state)
-    val scale = state.currentLevelScale
-    val levelLabel = state.currentChipLevelLabel
     val animates = !controller.isShown
     val model = state.currentModelInfo
-    val level = state.currentLevel
-    val value = listOfNotNull(key.shortName, scale?.let { ModelLevelScale.label(level) }).joinToString(", ")
-    val textMeasurer = rememberTextMeasurer()
 
-    BoxWithConstraints(
+    Box(
         modifier
             .excludedFromDrawerPan()
             .onGloballyPositioned { coordinates ->
@@ -112,39 +100,19 @@ fun OnePickerChip(
             .animateContentSize(if (animates) Motion.layout.animation(reduceMotion = reduceMotion) else snap())
             .clearAndSetSemantics {
                 contentDescription = chooseModelDescription
-                stateDescription = value
+                stateDescription = key.shortName
                 role = Role.Button
                 onClick { if (isEnabled) onOpen(); isEnabled }
-                if (scale != null && model != null) {
-                    val index = scale.index(level)
-                    progressBarRangeInfo = ProgressBarRangeInfo(index.toFloat(), 0f..(scale.count - 1).toFloat(), steps = (scale.count - 2).coerceAtLeast(0))
-                    setProgress { target ->
-                        val delta = target.roundToInt() - index
-                        if (delta == 0) return@setProgress false
-                        onEvent(ModelPickerEvent.ModelRowLevelChanged(model, scale.stepped(level, if (delta > 0) 1 else -1)))
-                        true
-                    }
-                }
             }
             .testTag("composer-model")
             .offset(y = -targetDrop),
         contentAlignment = Alignment.CenterStart,
     ) {
-        // iOS `LevelWordFit`: the word shows only if the model's longest level word fits beside the
-        // whole name, so stepping through the levels keeps it shown or dropped for all of them.
-        var showsLevelWord = OnePickerTunables.CHIP_SHOWS_LEVEL_WORD && scale != null && levelLabel != null && !besideAgent
-        if (showsLevelWord && scale != null) {
-            var widestWord = 0
-            for (variant in scale.variants) {
-                val width = textMeasurer.measure(ModelLevelScale.label(variant), ChipTextStyle, maxLines = 1, softWrap = false).size.width
-                if (width > widestWord) widestWord = width
-            }
-            val nameWidth = textMeasurer.measure(key.shortName, ChipTextStyle, maxLines = 1, softWrap = false).size.width
-            var needed = nameWidth + with(density) { ChipGap.roundToPx() } + widestWord
-            if (OnePickerTunables.CHIP_SHOWS_CHEVRON) needed += with(density) { (ChipGap + ChevronSize).roundToPx() }
-            showsLevelWord = needed <= constraints.maxWidth
-        }
         Row(
+            Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(OpenCodeSurfaces.neutralFill)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(ChipGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -168,22 +136,6 @@ fun OnePickerChip(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                }
-            }
-            if (scale != null && !besideAgent) {
-                if (OnePickerTunables.CHIP_SHOWS_ARC) {
-                    AnimatedLevelArc(scale, level, size = 14.5.dp, color = OpenCodeTheme.colors.text.copy(alpha = 0.78f))
-                }
-                if (showsLevelWord && levelLabel != null) {
-                    OnePickerChipRoll(levelLabel, animates, reduceMotion, label = "onePickerLevel") { word ->
-                        Text(
-                            word,
-                            style = ChipTextStyle,
-                            color = OpenCodeTheme.colors.text.copy(alpha = OnePickerTunables.LEVEL_ALPHA.toFloat()),
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
                 }
             }
             if (OnePickerTunables.CHIP_SHOWS_CHEVRON) {

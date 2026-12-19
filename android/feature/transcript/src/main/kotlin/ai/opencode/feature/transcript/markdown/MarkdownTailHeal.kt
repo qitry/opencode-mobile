@@ -17,6 +17,7 @@ object MarkdownTailHeal {
      * cell). A segment that ends in a blank line has nothing open: its last block is finished.
      */
     fun healLastBlock(segment: String): String {
+        if (!mayNeedHealing(segment)) return segment
         val start = lastInlineRunStart(segment) ?: return segment
         val contentStart = markerEnd(segment, start)
         val content = segment.substring(contentStart)
@@ -28,11 +29,22 @@ object MarkdownTailHeal {
         return segment.substring(0, contentStart) + healed
     }
 
+    private fun mayNeedHealing(segment: String): Boolean {
+        for (c in segment) {
+            if (c == '*' || c == '_' || c == '~' || c == '`' || c == '[' || c == '\\' || c == '$') return true
+        }
+        var index = segment.lastIndexOf('\n') + 1
+        while (index < segment.length && (segment[index] == ' ' || segment[index] == '\t')) index++
+        if (index >= segment.length) return false
+        val first = segment[index]
+        return first == '-' || first == '+' || first == '>' || first == '#' || first == '•' || first in '0'..'9'
+    }
+
     /** The end of a list, heading or quote marker opening the line at [start]. */
     private fun markerEnd(segment: String, start: Int): Int {
         var index = start
         while (index < segment.length && (segment[index] == ' ' || segment[index] == '\t')) index++
-        for (bullet in listOf("- ", "* ", "• ", "> ")) {
+        for (bullet in listOf("- ", "* ", "+ ", "• ", "> ")) {
             if (segment.startsWith(bullet, index)) return index + bullet.length
         }
         if (segment.startsWith(">", index)) return index + 1
@@ -87,7 +99,7 @@ object MarkdownTailHeal {
 
     private fun startsBlock(trimmed: String): Boolean {
         if (trimmed.startsWith("#") || trimmed.startsWith(">") || trimmed.startsWith("|")) return true
-        if (trimmed.startsWith("- ") || trimmed.startsWith("* ") || trimmed.startsWith("• ")) return true
+        if (trimmed.startsWith("- ") || trimmed.startsWith("* ") || trimmed.startsWith("+ ") || trimmed.startsWith("• ")) return true
         var digits = 0
         while (digits < trimmed.length && SwiftText.isNumber(trimmed[digits])) digits++
         return digits > 0 && trimmed.startsWith(". ", digits)

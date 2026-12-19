@@ -81,7 +81,13 @@ class MarkdownStyle(
             2 -> if (size == 20f) 25f else size * 1.25f
             else -> if (size == 17f) 22f else size * 1.28f
         }
-        return textStyle(size, lineHeight, headingWeight(level))
+        return textStyle(size, lineHeight, headingWeight(level)).copy(
+            letterSpacing = when (level) {
+                1 -> (-0.25).sp
+                2 -> (-0.15).sp
+                else -> (-0.05).sp
+            },
+        )
     }
 
     /** Whether bold spans lift to full primary (`tonesBody`, `bodyTone < 1`, not Increase Contrast). */
@@ -141,7 +147,8 @@ class MarkdownStyle(
         private fun standsApart(kind: OpenCodeMarkdownBlock.Kind): Boolean = when (kind) {
             is OpenCodeMarkdownBlock.Kind.Code, is OpenCodeMarkdownBlock.Kind.Table, is OpenCodeMarkdownBlock.Kind.Image,
             is OpenCodeMarkdownBlock.Kind.PullRequest, is OpenCodeMarkdownBlock.Kind.Files, OpenCodeMarkdownBlock.Kind.Divider,
-            is OpenCodeMarkdownBlock.Kind.Math, is OpenCodeMarkdownBlock.Kind.Mermaid -> true
+            is OpenCodeMarkdownBlock.Kind.Math, is OpenCodeMarkdownBlock.Kind.Mermaid,
+            is OpenCodeMarkdownBlock.Kind.Blockquote -> true
             else -> false
         }
     }

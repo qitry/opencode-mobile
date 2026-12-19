@@ -148,9 +148,9 @@ class SessionLiveActivityTests {
             this[SessionLiveActivityClient] = recorder(pushes)
         }.also { it.exhaustive = false }
 
-    /** A send starts following its run, Working; off, nothing changes. */
+    /** A send starts following its run, Working; the old experiment switch no longer gates it. */
     @Test
-    fun aSendStartsTheActivityOnlyWithTheExperimentOn() = homeTest { h ->
+    fun aSendStartsTheActivity() = homeTest { h ->
         val pushes = LockIsolated<List<SessionActivityAttributes.ContentState?>>(emptyList())
         val store = h.sendStore(enabled = true, pushes = pushes)
         // The draft is typed in.
@@ -165,9 +165,9 @@ class SessionLiveActivityTests {
         val off = h.sendStore(enabled = false, pushes = offPushes)
         off.send(detail(SessionFeature.Action.Binding(BindingAction.Draft("Fix the upload test"))))
         off.send(detail(SessionFeature.Action.SendTapped))
-        repeat(100) { yield() }
-        assertNull(off.state.sessionActivity)
-        assertTrue(offPushes.value.isEmpty())
+        eventually { offPushes.value.isNotEmpty() }
+        assertEquals(SessionLiveActivity.Tracked(attributes = attributes, content = working()), off.state.sessionActivity)
+        assertEquals(listOf(working()), offPushes.value)
         off.skipInFlightEffects()
     }
 
@@ -279,11 +279,7 @@ class SessionLiveActivityTests {
         eventually { ended.value != 0 && pushes.value.isNotEmpty() }
         assertEquals(1, ended.value)
         assertEquals(listOf<SessionActivityAttributes.ContentState?>(null), pushes.value)
-
-        store.send(Action.SceneEnteredBackground)
         store.finish()
-        assertEquals("off, leaving starts no background work", 1, began.value)
-        assertEquals(listOf<SessionActivityAttributes.ContentState?>(null), pushes.value)
     }
 
     /**
@@ -390,6 +386,46 @@ class SessionLiveActivityTests {
     }
 
     // endregion
+
+    /** Backgrounding with a run active in any session starts following it and keeps the service alive. */
+    @Test
+    fun backgroundingWithAnActiveSessionStartsFollowingIt() = homeTest { h ->
+        val pushes = LockIsolated<List<SessionActivityAttributes.ContentState?>>(emptyList())
+        val ensured = LockIsolated(0)
+        val state = h.state {
+            HomeFeature.State(
+                server,
+                OpenCodeHomeSnapshot(projects = emptyList(), sessions = listOf(open, other), activeSessionIDs = setOf(other.id)),
+            )
+        }
+        val store = h.store(state) {
+            this[Clock] = TestClock()
+            this[DateClient] = DateClient.constant(t0)
+            this[OpenCodeClient] = OpenCodeClient.testValue.copy(waitForIdle = { _, _ -> awaitCancellation() })
+            this[BackgroundTaskClient] = BackgroundTaskClient { { } }
+            this[SessionLiveActivityClient] = SessionLiveActivityClient(
+                update = { content, _ -> pushes.append(content) },
+                endAll = {},
+                ensureService = { _, _ -> ensured.increment() },
+            )
+        }
+        store.exhaustive = false
+        store.send(Action.SceneEnteredBackground) {
+            it.copy(connection = it.connection.copy(isInBackground = true), detailGenerationWhenLeft = it.detailGeneration)
+        }
+        eventually { pushes.value.isNotEmpty() && ensured.value > 0 }
+        val expected = SessionActivityAttributes(serverKey = SessionDirectory.serverKey(server.persistenceID), sessionID = other.id)
+        assertEquals(
+            SessionLiveActivity.Tracked(
+                attributes = expected,
+                content = SessionActivityAttributes.ContentState(title = other.title, phase = Phase.working, startedAt = t0),
+                sawServerRun = true,
+            ),
+            store.state.sessionActivity,
+        )
+        assertEquals(listOf(working().copy(title = other.title)), pushes.value)
+        store.skipInFlightEffects()
+    }
 
     /**
      * All Experiments switching Session Live Activity off ends the activity, as the switch itself

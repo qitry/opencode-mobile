@@ -359,4 +359,11 @@
     <string name="session_context_unknown_description">Context usage unknown</string>
     <string name="session_context_percent">%1$d%%</string>
     <string name="session_context_unknown_value">–</string>
+    <string name="session_context_input">Input</string>
+    <string name="session_context_output">Output</string>
+    <string name="session_context_reasoning">Reasoning</string>
+    <string name="session_context_cache_read">Cache read</string>
+    <string name="session_context_cache_write">Cache write</string>
+    <string name="session_context_free">Free</string>
+    <string name="session_context_thinking_level">Thinking level</string>
 </resources>

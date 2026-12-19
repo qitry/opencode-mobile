@@ -141,7 +141,6 @@ private fun SessionComposerEnv.ModelButton(enabled: Boolean) {
     OnePickerChip(
         state = picker,
         controller = panels?.onePicker ?: unmounted,
-        onEvent = { event -> modelPickerAction(event)?.let(store::send) },
         // iOS `openOnePicker()`: the picker grows out of the composer in the keyboard's place.
         onOpen = {
             if (composerTextTakesDoubleTap()) return@OnePickerChip
@@ -154,7 +153,6 @@ private fun SessionComposerEnv.ModelButton(enabled: Boolean) {
         },
         isEnabled = enabled && panels?.onePicker?.isOpen != true,
         targetDrop = ComposerLayoutMetrics.pickerTargetDrop.dp,
-        besideAgent = agentSelection,
     )
 }
 

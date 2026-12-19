@@ -53,7 +53,7 @@ fun OpenCodeButtonMenu(
     val density = LocalDensity.current
     val top = WindowInsets.statusBars.getTop(density)
     val room = (with(density) { (anchor.top - top).toDp() } - OpenCodeSpacing.s6 * 2).coerceAtLeast(OpenCodeMinTapTarget)
-    val padding = 8.dp
+    val padding = OpenCodeMenuDefaults.containerPadding
     val viewport = with(density) { (room - padding * 2).roundToPx() }
     val gap = with(density) { OpenCodeSpacing.s6.roundToPx() }
     val position = remember(gap, top, anchor) { ButtonMenuPosition(anchor.roundToIntRect(), gap, top) }

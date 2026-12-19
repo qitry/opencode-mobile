@@ -15,9 +15,9 @@ import java.time.Instant
 import kotlin.time.Duration
 
 /**
- * A run a send from this phone started, while the app is away: the session, what the agent is on
- * and for how long, then Done with the reply's opening line or Needs your input. Tapping it opens
- * the session, where a pending request docks. No message text while it works.
+ * A session run while the app is away: the session and what the agent is on, then Done with the
+ * reply's opening line or Needs your input. Tapping it opens the session, where a pending request
+ * docks. No message text while it works.
  *
  * Drawn as a promoted ongoing notification (a Live Update) in the status bar chip, the shade and on
  * the lock screen. The preview is `.privacySensitive()`: here the lock screen shows a public
@@ -47,10 +47,8 @@ object SessionRunLiveActivity {
                 .setRequestPromotedOngoing(!ended)
                 .setContentTitle(run.title)
                 .setContentText(run.status)
-                .setShortCriticalText(if (run.isCounting) null else run.shortStatus)
-                .setWhen(run.startedAt.toEpochMilli())
-                .setShowWhen(run.isCounting)
-                .setUsesChronometer(run.isCounting)
+                .setShortCriticalText(run.shortStatus)
+                .setShowWhen(false)
                 .setContentIntent(open(context, attributes))
                 .setDeleteIntent(LiveActivityActionReceiver.dismissed(context, LiveActivityActionReceiver.Kind.SessionRun, activityID))
                 .setTimeoutAfter(timeout.inWholeMilliseconds)
@@ -100,8 +98,6 @@ data class SessionRunDisplay(
         isStale,
     )
 
-    val isCounting: Boolean get() = phase == Phase.working && !isStale
-
     val status: String
         get() = when (phase) {
             Phase.working -> {
@@ -115,7 +111,7 @@ data class SessionRunDisplay(
 
     val shortStatus: String
         get() = when (phase) {
-            Phase.working -> localized(R.string.system_session_working)
+            Phase.working -> if (isStale) localized(R.string.system_session_last_seen_working) else localized(R.string.system_session_working)
             Phase.needsInput -> localized(R.string.system_session_input)
             Phase.done -> localized(R.string.system_session_done)
             Phase.failed -> localized(R.string.system_session_failed)

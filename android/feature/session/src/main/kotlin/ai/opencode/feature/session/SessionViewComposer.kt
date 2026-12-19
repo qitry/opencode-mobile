@@ -1,6 +1,5 @@
 package ai.opencode.feature.session
 
-import ai.opencode.core.strings.localized
 import ai.opencode.core.R as CoreR
 import ai.opencode.core.motion.Motion
 import ai.opencode.core.motion.MotionPhase
@@ -433,7 +432,11 @@ internal data class ComposerSnapshot(
     val contextFraction: Double?,
     val contextTokens: Int?,
     val contextLimit: Int?,
-    val chipLevelLabel: String?,
+    val contextInput: Int,
+    val contextOutput: Int,
+    val contextReasoning: Int,
+    val contextCacheRead: Int,
+    val contextCacheWrite: Int,
     val backgroundAgents: Int,
     val backgroundShells: Int,
     val backgroundScripts: Int,
@@ -486,7 +489,11 @@ internal data class ComposerSnapshot(
                 contextFraction = state.contextFraction,
                 contextTokens = state.contextUsage?.tokens,
                 contextLimit = state.contextLimit,
-                chipLevelLabel = chipLevelLabel(state),
+                contextInput = state.contextUsage?.input ?: 0,
+                contextOutput = state.contextUsage?.output ?: 0,
+                contextReasoning = state.contextUsage?.reasoning ?: 0,
+                contextCacheRead = state.contextUsage?.cacheRead ?: 0,
+                contextCacheWrite = state.contextUsage?.cacheWrite ?: 0,
                 backgroundAgents = state.activeSubagents.size,
                 backgroundShells = state.backgroundShells.size,
                 backgroundScripts = state.backgroundScripts.size,
@@ -625,18 +632,6 @@ fun SessionComposer(
             server = store.state.server,
         )
     }
-}
-
-/**
- * iOS `currentChipLevelLabel` (`ModelPickerSections.swift`): the level word (“High”, “Default”), or
- * null when the current model has no adjustable variants. Computed here so the composer doesn't
- * depend on the picker's level scale.
- */
-private fun chipLevelLabel(state: SessionFeature.State): String? {
-    val model = state.currentModelInfo ?: return null
-    if (model.variants.none { it != "default" }) return null
-    val level = state.currentModel?.variant?.takeIf { it != "default" } ?: return localized(R.string.session_model_level_default)
-    return ai.opencode.server.model.ModelVariant.label(level)
 }
 
 /**

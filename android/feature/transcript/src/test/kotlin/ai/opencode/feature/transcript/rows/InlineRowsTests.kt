@@ -59,22 +59,17 @@ class InlineRowsTests {
             OpenCodeTranscriptItem.Reasoning("m-reasoning-1", "Run it again."),
         )
         val rows = InlineToolRow.rows(listOf(thoughts[0], read("r1", "src/main.rs"), thoughts[1]))
-        assertEquals(listOf("Thought", "Read", "Thought"), rows.map { it.name })
-        assertEquals(listOf("Checking the build", "main.rs", "Run it again."), rows.map { it.detail })
+        assertEquals("Thoughts aren't tool rows", listOf("r1"), rows.map { it.id })
+        assertEquals(listOf("Read"), rows.map { it.name })
         assertEquals("Tools are what a group counts", "Read 1 file", ToolGroupLabel.of(listOf(thoughts[0], read("r1", "src/main.rs"))).first)
-        assertEquals("2 thoughts", ToolGroupLabel.of(thoughts).first)
-        val alone = InlineToolGroupHeader(thoughts.take(1))
-        assertEquals("A lone thought reads as its row", "Thought" to "Checking the build", alone.title to alone.detail)
+        assertEquals("Checking the build", InlineToolRow.thoughtTitle(thoughts[0].text))
+        assertEquals("Run it again.", InlineToolRow.thoughtTitle(thoughts[1].text))
+        assertEquals("A streaming thought title waits for its closing marker", null, InlineToolRow.summaryTitle("**Checking the"))
+        assertEquals("Checking the build", InlineToolRow.summaryTitle(thoughts[0].text))
         assertEquals("The row already shows a summary's title", "The cache looks stale.", InlineToolRow.thoughtBody(thoughts[0].text))
         assertEquals("Run it again.", InlineToolRow.thoughtBody(thoughts[1].text))
         assertEquals("A title still arriving isn't the thought", listOf("", "", "Next"), listOf("**Checking the", "**Checking the build**", "**Checking the build**\n\nNext").map { InlineToolRow.thoughtBody(it, inProgress = true) })
-        val streaming = InlineToolRow.rows(listOf(thoughts[1].copy(inProgress = true)))
-        assertTrue("A thought still arriving reads as running", streaming[0].isRunning && !rows[2].isRunning)
-        assertEquals("Thinking", streaming[0].name)
-        assertNull("Only a finished thought is named by its first line", streaming[0].detail)
-        val titled = InlineToolGroupHeader(listOf(thoughts[0].copy(inProgress = true)))
-        assertEquals("Thinking, Checking the build", titled.spoken)
-        assertTrue(titled.isRunning)
+        assertNull("Only a finished thought is named by its first line", InlineToolRow.summaryTitle("**Checking the"))
     }
 
     @Test fun failedReadsKeepTheirOwnRows() {
@@ -301,9 +296,9 @@ class InlineRowsTests {
             tool("t5", call("edit")),
             tool("t6", call("edit", mapOf("oldString" to str("a"), "newString" to str("b")))),
         ))
-        assertEquals(listOf(true, true, true, false, false, false, false, true), rows.map { it.startsOpen(TranscriptVerbosity.High) })
-        assertEquals(List(8) { false }, rows.map { it.startsOpen(TranscriptVerbosity.Medium) })
-        assertEquals(List(8) { false }, rows.map { it.startsOpen(TranscriptVerbosity.Low) })
+        assertEquals(listOf(true, true, false, false, false, false, true), rows.map { it.startsOpen(TranscriptVerbosity.High) })
+        assertEquals(List(7) { false }, rows.map { it.startsOpen(TranscriptVerbosity.Medium) })
+        assertEquals(List(7) { false }, rows.map { it.startsOpen(TranscriptVerbosity.Low) })
     }
 
     @Test fun anEditWithNoPatchIsADiffOfItsTwoStrings() {

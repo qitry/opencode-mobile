@@ -33,9 +33,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -168,28 +171,36 @@ fun MarkdownImage(
     when (val load = state) {
         is ImageLoad.Loaded -> {
             val label = alt.ifEmpty { imageLabel }
-            Box(
-                modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 360.dp)
-                    .transcriptDragSource(
-                        TranscriptDragPayload.Image(
-                            load.image,
-                            name = fallbackFile?.name ?: alt.ifEmpty { "image" },
-                            file = fallbackFile,
-                            server = server,
-                            directory = directory,
-                        ),
-                        cornerRadius = TranscriptMetrics.cardCornerRadius,
-                    )
-                    .clip(shape)
-                    .background(colors.userBubble, shape)
-                    .clickable { send(TranscriptAction.PreviewImage(TranscriptImagePreview(cacheKey, load.image.asAndroidBitmap(), label, labelIsPlaceholder = alt.isEmpty()))) }
-                    .semantics { contentDescription = openDescription },
-                contentAlignment = Alignment.Center,
-            ) {
-                MediaThumbnail(load.image.asAndroidBitmap(), listOf(cacheKey), Modifier.heightIn(max = 360.dp).graphicsLayer { alpha = pixels.value },
-                    fits = true, maxHeight = 360.dp, cornerRadius = TranscriptMetrics.cardCornerRadius)
+            val aspect = remember(load.image) {
+                load.image.width.toFloat() / load.image.height.coerceAtLeast(1).toFloat()
+            }
+            BoxWithConstraints(modifier.fillMaxWidth()) {
+                val maxHeight = 360.dp
+                val frameWidth = minOf(maxWidth, maxHeight * aspect)
+                val frameHeight = frameWidth / aspect
+                Box(
+                    Modifier
+                        .width(frameWidth)
+                        .height(frameHeight)
+                        .transcriptDragSource(
+                            TranscriptDragPayload.Image(
+                                load.image,
+                                name = fallbackFile?.name ?: alt.ifEmpty { "image" },
+                                file = fallbackFile,
+                                server = server,
+                                directory = directory,
+                            ),
+                            cornerRadius = TranscriptMetrics.cardCornerRadius,
+                        )
+                        .clip(shape)
+                        .background(colors.userBubble, shape)
+                        .clickable { send(TranscriptAction.PreviewImage(TranscriptImagePreview(cacheKey, load.image.asAndroidBitmap(), label, labelIsPlaceholder = alt.isEmpty()))) }
+                        .semantics { contentDescription = openDescription },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MediaThumbnail(load.image.asAndroidBitmap(), listOf(cacheKey), Modifier.fillMaxSize().graphicsLayer { alpha = pixels.value },
+                        fits = true, maxHeight = maxHeight, cornerRadius = TranscriptMetrics.cardCornerRadius)
+                }
             }
         }
         ImageLoad.Failed -> FailedImageCard(

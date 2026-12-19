@@ -136,6 +136,68 @@ object SessionLiveActivity {
         if (line.length <= maxLength) return line
         return line.take(maxLength - 1).trim(' ') + "…"
     }
+
+    /** The run's ending from its last turn, as Home's working orb reads it. */
+    fun outcome(items: List<OpenCodeTranscriptItem>): Outcome? {
+        var answered = false
+        for (item in items.asReversed()) {
+            when (item) {
+                is OpenCodeTranscriptItem.UserText, is OpenCodeTranscriptItem.UserImages, is OpenCodeTranscriptItem.UserFiles ->
+                    return if (answered) Outcome.done else null
+                is OpenCodeTranscriptItem.RunError -> {
+                    if (answered) return Outcome.done
+                    return if (item.error.isStop) Outcome.interrupted else Outcome.failed
+                }
+                is OpenCodeTranscriptItem.Info -> {
+                    if (item.id.endsWith("-error")) {
+                        if (answered) return Outcome.done
+                        return if (item.text == STOPPED_RUN_TEXT || item.text.startsWith("Run failed: aborted")) {
+                            Outcome.interrupted
+                        } else {
+                            Outcome.failed
+                        }
+                    }
+                }
+                is OpenCodeTranscriptItem.AssistantMarkdown, is OpenCodeTranscriptItem.Tool, is OpenCodeTranscriptItem.Compaction ->
+                    answered = true
+                else -> Unit
+            }
+        }
+        return if (answered) Outcome.done else null
+    }
+
+    /** A plain-text preview of the last reply for the background service, without the Markdown parser. */
+    fun simplePreview(items: List<OpenCodeTranscriptItem>, maxLength: Int = PREVIEW_LENGTH): String? =
+        preview(items, maxLength, ::plainProseLines)
+
+    private fun plainProseLines(markdown: String): Sequence<String> = sequence {
+        val paragraph = StringBuilder()
+        var inFence = false
+        for (line in markdown.lines()) {
+            val trimmed = line.trim()
+            if (trimmed.startsWith("```")) {
+                inFence = !inFence
+                if (paragraph.isNotEmpty()) {
+                    yield(paragraph.toString())
+                    paragraph.clear()
+                }
+                continue
+            }
+            if (inFence) continue
+            if (trimmed.isEmpty()) {
+                if (paragraph.isNotEmpty()) {
+                    yield(paragraph.toString())
+                    paragraph.clear()
+                }
+            } else {
+                if (paragraph.isNotEmpty()) paragraph.append('\n')
+                paragraph.append(trimmed)
+            }
+        }
+        if (paragraph.isNotEmpty()) yield(paragraph.toString())
+    }
+
+    private const val STOPPED_RUN_TEXT = "Interrupted"
 }
 
 class SessionLiveActivityClient(
@@ -147,12 +209,26 @@ class SessionLiveActivityClient(
     val update: suspend (SessionActivityAttributes.ContentState?, SessionActivityAttributes?) -> Unit,
     /** Notifications a previous launch left behind: nothing tracks their runs now. */
     val endAll: suspend () -> Unit,
+    /** Keeps the run's notification alive in a foreground service while it is active. */
+    val ensureService: suspend (SessionActivityAttributes.ContentState, SessionActivityAttributes) -> Unit = { _, _ -> },
+    /** Stops the foreground service; a settled run's notification is left to linger when [keepNotification]. */
+    val stopService: suspend (Boolean) -> Unit = {},
 ) {
     companion object Key : DependencyKey<SessionLiveActivityClient> {
         override val liveValue: SessionLiveActivityClient by lazy {
             SessionLiveActivityClient(
                 update = { content, attributes -> sessionActivityStepThrottle.update(content, attributes) },
-                endAll = { LiveSessionActivity.shared.enqueue(LiveSessionActivity.Request.EndAll) },
+                endAll = {
+                    SessionRunServiceStore.clear()
+                    SessionRunForegroundServiceController.stop(dependency(AppContext).applicationContext, keepNotification = false)
+                    LiveSessionActivity.shared.enqueue(LiveSessionActivity.Request.EndAll)
+                },
+                ensureService = { content, attributes ->
+                    LiveSessionActivity.shared.enqueue(LiveSessionActivity.Request.EnsureService(content, attributes))
+                },
+                stopService = { keepNotification ->
+                    LiveSessionActivity.shared.enqueue(LiveSessionActivity.Request.StopService(keepNotification))
+                },
             )
         }
 
@@ -252,6 +328,8 @@ class LiveSessionActivity internal constructor(private val system: LiveUpdateTra
         data object Refresh : Request
         data class FinishSettled(val activityID: String) : Request
         data class Dismissed(val activityID: String) : Request
+        data class EnsureService(val content: Content, val attributes: SessionActivityAttributes) : Request
+        data class StopService(val keepNotification: Boolean) : Request
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -286,7 +364,12 @@ class LiveSessionActivity internal constructor(private val system: LiveUpdateTra
                 // Another send took over (a run is its session and its start): the last run's notification goes at once.
                 val attributes = request.attributes
                 if (attributes != null && (attributes != this.attributes || content.startedAt != this.content?.startedAt)) {
-                    endEverything()
+                    if (content.phase.isSettled) {
+                        endEverything()
+                        return
+                    }
+                    // Keep the service alive so the new run's notification replaces this one without a restart gap.
+                    endEverything(keepService = true, clearNotification = false)
                     this.attributes = attributes
                 }
                 show(content)
@@ -308,9 +391,19 @@ class LiveSessionActivity internal constructor(private val system: LiveUpdateTra
                 activityID = null
                 isDeclined = true
                 post(id, content, Instant.now().plusMillis(SETTLED_LINGER.inWholeMilliseconds), ended = true)
+                SessionRunServiceStore.clear()
                 record("session_activity_ended", "id=$id phase=${content.phase.rawValue}")
             }
-            is Request.Dismissed -> system.dismissed(request.activityID)
+            is Request.Dismissed -> {
+                system.dismissed(request.activityID)
+                if (request.activityID == activityID) stopService(keepNotification = false)
+            }
+            is Request.EnsureService -> {
+                val id = activityID ?: return
+                if (request.content.phase.isSettled) return
+                if (system.state(id)?.isShowing == true) ensureService(id, request.attributes, request.content)
+            }
+            is Request.StopService -> stopService(request.keepNotification)
         }
     }
 
@@ -321,7 +414,13 @@ class LiveSessionActivity internal constructor(private val system: LiveUpdateTra
         if (id != null) {
             if (system.state(id)?.isShowing == true) {
                 post(id, content, staleDate(content))
-                if (content.phase.isSettled) settle(id) else runner.startHeartbeat { apply(Request.Refresh) }
+                if (content.phase.isSettled) {
+                    stopService(keepNotification = true)
+                    settle(id)
+                } else {
+                    attributes?.let { ensureService(id, it, content) }
+                    runner.startHeartbeat { apply(Request.Refresh) }
+                }
                 return
             }
             // Gone while it showed this run: the user swiped it away.
@@ -329,6 +428,7 @@ class LiveSessionActivity internal constructor(private val system: LiveUpdateTra
             isDeclined = true
             runner.stopHeartbeat()
             cancelPendingEnd()
+            stopService(keepNotification = false)
         }
         // A run that settled before it showed has nothing to follow.
         val attributes = attributes
@@ -339,12 +439,25 @@ class LiveSessionActivity internal constructor(private val system: LiveUpdateTra
             }
             activityID = newID
             record("session_activity_started", "id=$newID")
+            ensureService(newID, attributes, content)
             runner.startHeartbeat { apply(Request.Refresh) }
         } catch (error: Exception) {
             // Notifications off: the send goes without one.
             isDeclined = true
             record("session_activity_failed", LiveVoiceActivity.describe(error))
         }
+    }
+
+    private fun ensureService(activityID: String, attributes: SessionActivityAttributes, content: Content) {
+        if (content.phase.isSettled) return
+        val state = SessionRunServiceState(activityID, attributes, content)
+        SessionRunServiceStore.save(state)
+        SessionRunForegroundServiceController.update(context, state)
+    }
+
+    private fun stopService(keepNotification: Boolean) {
+        SessionRunServiceStore.clear()
+        SessionRunForegroundServiceController.stop(context, keepNotification)
     }
 
     private fun post(id: String, content: Content, staleDate: Instant, ended: Boolean = false) {
@@ -368,7 +481,7 @@ class LiveSessionActivity internal constructor(private val system: LiveUpdateTra
     private fun staleDate(content: Content): Instant =
         if (content.phase.isSettled) Instant.now().plusMillis(SETTLED_LINGER.inWholeMilliseconds) else LiveVoiceActivity.staleDate()
 
-    private fun endEverything() {
+    private fun endEverything(keepService: Boolean = false, clearNotification: Boolean = true) {
         runner.stopHeartbeat()
         cancelPendingEnd()
         activityID?.let { record("session_activity_ended", "id=$it") }
@@ -376,7 +489,8 @@ class LiveSessionActivity internal constructor(private val system: LiveUpdateTra
         attributes = null
         content = null
         isDeclined = false
-        system.endAll()
+        if (!keepService) stopService(keepNotification = false)
+        if (clearNotification) system.endAll()
     }
 
     private fun cancelPendingEnd() {

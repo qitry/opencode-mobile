@@ -5,8 +5,6 @@ import ai.opencode.core.dependencies.BackgroundTaskClient
 import ai.opencode.core.dependencies.Clock
 import ai.opencode.core.dependencies.DateClient
 import ai.opencode.core.dependencies.dependency
-import ai.opencode.core.sharing.ExperimentalFeature
-import ai.opencode.core.sharing.ExperimentalFeatures
 import ai.opencode.core.store.Effect
 import ai.opencode.core.store.Reduced
 import ai.opencode.core.store.cancellable
@@ -34,10 +32,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.selects.select
 
 /*
- * Session Live Activity (Experimental): a send from this phone starts the run's activity (Android:
- * an ongoing notification) while the app is on screen, and Home keeps it current while the app
- * runs. Away, the stream's half minute and one background wait are all it gets: there is no push,
- * so a run still going after that shows its last state until the app runs again.
+ * Session Live Activity: a run is followed in its ongoing notification while the app is away.
+ * Home keeps it current from the stream and snapshots, the foreground service keeps the process
+ * alive while a run is active in the background, and a background wait reads the run's end.
  */
 
 internal fun State.sessionActivityTitle(sessionID: String, fallback: String): String =
@@ -118,23 +115,65 @@ fun State.streamMovesSessionActivity(action: Action): Boolean {
     }
 }
 
-private val sessionLiveActivityOn: Boolean
-    get() = dependency(ExperimentalFeatures)(ExperimentalFeature.sessionLiveActivity)
+/** A session to follow next: the active run, else an open screen that is running. */
+internal fun State.sessionActivityCandidate(excludeTracked: Boolean = false, includeDetail: Boolean = false): String? {
+    val tracked = sessionActivity
+    if (tracked != null && !tracked.content.phase.isSettled) return null
+    val excluded = if (excludeTracked) tracked?.attributes?.sessionID else null
+    activeSessionIDs.firstOrNull { it != excluded }?.let { return it }
+    if (includeDetail) {
+        sessionDetail?.takeIf { it.isRunning }?.session?.id?.takeIf { it != excluded }?.let { return it }
+        subagentStack.firstOrNull { it.isRunning }?.session?.id?.takeIf { it != excluded }?.let { return it }
+    }
+    return null
+}
 
 /** An accepted send from the open screen (or the session a draft's send created) starts following its run, replacing any run before. */
-internal fun HomeFeature.startSessionActivity(state: State, sessionID: String): HomeReduced {
-    if (!sessionLiveActivityOn) return Reduced(state)
+internal fun HomeFeature.startSessionActivity(state: State, sessionID: String, sawServerRun: Boolean = false): HomeReduced {
     val title = state.sessionActivityTitle(sessionID, fallback = localized(R.string.drawer_session_activity_new_session))
     val attributes = SessionActivityAttributes(serverKey = SessionDirectory.serverKey(state.server.persistenceID), sessionID = sessionID)
     val content = SessionLiveActivity.Content(title = title, phase = Phase.working, startedAt = dependency(DateClient).now())
     val client = dependency(SessionLiveActivityClient)
     return Reduced(
-        state.copy(sessionActivity = SessionLiveActivity.Tracked(attributes = attributes, content = content)),
+        state.copy(
+            sessionActivity = SessionLiveActivity.Tracked(
+                attributes = attributes,
+                content = content,
+                sawServerRun = sawServerRun,
+            ),
+        ),
         Effect.merge(
             Effect.cancel(CancelID.SessionActivityWait),
             Effect.run { client.update(content, attributes) },
         ),
     )
+}
+
+/** Starts following an active run in the background, if none is followed yet. */
+internal fun HomeFeature.ensureSessionActivity(state: State): HomeReduced {
+    val tracked = state.sessionActivity
+    if (tracked != null && !tracked.content.phase.isSettled) return Reduced(state)
+    val sessionID = state.sessionActivityCandidate(includeDetail = true) ?: return Reduced(state)
+    return startSessionActivity(state, sessionID, sawServerRun = true)
+}
+
+/** Leaving the app with active runs: follow one, keep the service alive, and arm the settle wait. */
+internal fun HomeFeature.prepareSessionActivityForBackground(state: State): HomeReduced {
+    val ensured = ensureSessionActivity(state)
+    var s = ensured.state
+    var effect = ensured.effect
+    val tracked = s.sessionActivity
+    if (tracked != null && !tracked.content.phase.isSettled) {
+        val synced = syncSessionActivity(s)
+        s = synced.state
+        effect = Effect.merge(effect, synced.effect)
+        val current = s.sessionActivity
+        if (current != null && !current.content.phase.isSettled) {
+            val client = dependency(SessionLiveActivityClient)
+            effect = Effect.merge(effect, Effect.run<Action> { client.ensureService(current.content, current.attributes) })
+        }
+    }
+    return Reduced(s, effect)
 }
 
 /** The run's steps come from its live events, wherever the session is. */
@@ -151,7 +190,7 @@ internal fun State.notingSessionActivityStep(sessionID: String, events: List<Ope
  */
 internal fun HomeFeature.waitToSettleSessionActivity(state: State): Effect<Action> {
     val tracked = state.sessionActivity
-    if (!sessionLiveActivityOn || tracked == null || tracked.content.phase.isSettled || tracked.settledItems != null) return Effect.none()
+    if (tracked == null || tracked.content.phase.isSettled || tracked.settledItems != null) return Effect.none()
     val server = state.server
     val sessionID = tracked.attributes.sessionID
     val openCodeClient = dependency(OpenCodeClient)
@@ -202,7 +241,7 @@ internal fun State.notingSessionActivitySettled(sessionID: String, items: List<O
     return copy(sessionActivity = tracked.copy(settledItems = items))
 }
 
-/** The experiment switched off: the activity goes, and with it the tracking and any background wait. */
+/** The activity ends with its notification and background wait. */
 internal fun HomeFeature.stopSessionActivity(state: State): HomeReduced {
     if (state.sessionActivity == null) return Reduced(state)
     val client = dependency(SessionLiveActivityClient)
@@ -210,7 +249,8 @@ internal fun HomeFeature.stopSessionActivity(state: State): HomeReduced {
         state.copy(sessionActivity = null),
         Effect.merge(
             Effect.cancel(CancelID.SessionActivityWait),
-            Effect.run { client.update(null, null) },
+            Effect.run<Action> { client.update(null, null) },
+            Effect.run<Action> { client.stopService(false) },
         ),
     )
 }
@@ -218,15 +258,28 @@ internal fun HomeFeature.stopSessionActivity(state: State): HomeReduced {
 /** Pushed only when what it shows changes. */
 internal fun HomeFeature.syncSessionActivity(state: State): HomeReduced {
     var tracked = state.sessionActivity ?: return Reduced(state)
-    if (!sessionLiveActivityOn) return stopSessionActivity(state)
     val run = state.sessionActivityRun
     if (run?.isServerActive == true) tracked = tracked.copy(sawServerRun = true)
     val content = SessionLiveActivity.content(run, tracked.content) ?: return stopSessionActivity(state)
     val changed = content != tracked.content
     tracked = tracked.copy(content = content)
     val next = if (state.sessionActivity != tracked) state.copy(sessionActivity = tracked) else state
+    if (content.phase.isSettled) {
+        val nextID = next.sessionActivityCandidate(excludeTracked = true)
+        if (nextID != null) return startSessionActivity(next, nextID, sawServerRun = true)
+        if (!changed) return Reduced(next)
+        val attributes = tracked.attributes
+        val client = dependency(SessionLiveActivityClient)
+        return Reduced(
+            next,
+            Effect.merge(
+                Effect.run<Action> { client.update(content, attributes) },
+                Effect.run<Action> { client.stopService(true) },
+            ),
+        )
+    }
     if (!changed) return Reduced(next)
     val attributes = tracked.attributes
     val client = dependency(SessionLiveActivityClient)
-    return Reduced(next, Effect.run { client.update(content, attributes) })
+    return Reduced(next, Effect.run<Action> { client.update(content, attributes) })
 }

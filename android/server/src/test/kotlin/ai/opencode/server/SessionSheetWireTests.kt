@@ -35,13 +35,13 @@ class SessionSheetWireTests {
         val model = """"model":{"id":"fixture-model","providerID":"fixture"}"""
         // Newest first: a reply still streaming has no usage yet; the one before counts.
         assertEquals(
-            OpenCodeContextReading.Measured(OpenCodeContextUsage(tokens = 4_260, model = this.model)),
+            OpenCodeContextReading.Measured(OpenCodeContextUsage(tokens = 4_260, model = this.model, input = 1_000, output = 200, reasoning = 50, cacheRead = 3_000, cacheWrite = 10)),
             reading("""{"type":"assistant",$model},{"type":"user"},{"type":"assistant",$model,$tokens}"""),
         )
         // A completed compaction resets the window; a failed one does not.
         assertEquals(OpenCodeContextReading.Empty, reading("""{"type":"compaction","status":"completed"},{"type":"assistant",$model,$tokens}"""))
         assertEquals(
-            OpenCodeContextReading.Measured(OpenCodeContextUsage(tokens = 4_260, model = this.model)),
+            OpenCodeContextReading.Measured(OpenCodeContextUsage(tokens = 4_260, model = this.model, input = 1_000, output = 200, reasoning = 50, cacheRead = 3_000, cacheWrite = 10)),
             reading("""{"type":"compaction","status":"failed"},{"type":"assistant",$model,$tokens}"""),
         )
         // Zero usage reads as nothing, like the TUI's `tokens <= 0`.
@@ -81,7 +81,7 @@ class SessionSheetWireTests {
 
             assertTrue(forked.id == "ses_fork" && forked.cost == 1.5 && forked.directory == "/work/app")
             assertArrayEquals(TRANSFER.toByteArray(), exported)
-            assertEquals(OpenCodeContextReading.Measured(OpenCodeContextUsage(tokens = 10, model = OpenCodeModelRef(id = "m", providerID = "p"))), context)
+            assertEquals(OpenCodeContextReading.Measured(OpenCodeContextUsage(tokens = 10, model = OpenCodeModelRef(id = "m", providerID = "p"), input = 5, output = 1, reasoning = 0, cacheRead = 4, cacheWrite = 0)), context)
             val requests = fixture.requests
             assertEquals(
                 listOf(

@@ -174,6 +174,7 @@ class MarkdownStream(
 
     /** The tail starts where the parser's state is clean, so it parses exactly as [OpenCodeMarkdownBlock.blocks] would parse it alone. */
     private fun parseTail(tail: String, streaming: Boolean): List<InlineCache.SegmentItem> {
+        if (tail.isEmpty()) return emptyList()
         val segments = OpenCodeMarkdownBlock.codeFenceSegments(tail)
         val items = ArrayList<InlineCache.SegmentItem>()
         for ((index, segment) in segments.withIndex()) {

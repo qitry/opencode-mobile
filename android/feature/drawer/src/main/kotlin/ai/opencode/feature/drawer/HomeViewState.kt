@@ -56,6 +56,9 @@ class HomeViewState internal constructor(
     /** The drawer shows its Archived page over the list. */
     var showsArchived: Boolean by mutableStateOf(false)
 
+    /** The drawer shows its Usage Insights page over the list. */
+    var showsUsageInsights: Boolean by mutableStateOf(false)
+
     /** How far the drawer's list has scrolled beneath its title. */
     val headerScroll = DrawerHeaderScrollState()
 

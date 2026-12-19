@@ -31,14 +31,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -46,11 +43,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,8 +82,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 // One Picker's model list. A `LazyColumn` of immutable row snapshots (no store in a row): rows,
-// sections, footer, swipe and long-press favorites, level menu, and the pull-down-from-the-top
-// sheet drag reported to the panel through [OnePickerListActions].
+// sections, footer, swipe and long-press favorites, and the pull-down-from-the-top sheet drag
+// reported to the panel through [OnePickerListActions].
 
 /** One row's immutable snapshot. */
 data class OnePickerRowItem(
@@ -102,20 +96,14 @@ data class OnePickerRowItem(
     val isCurrent: Boolean,
     val isFavorite: Boolean,
     val inFavoritesSection: Boolean,
-    val isAdjustable: Boolean,
     val shownLevel: String?,
-    val levelLabel: String,
-    val hasParsedSearchLevel: Boolean,
-    val showsArc: Boolean = false,
     val rowHeight: Double,
-    val levelAlpha: Double,
 ) {
     val diffID: String get() = "$sectionID::${model.id}"
 
     val accessibilityValue: String
         get() = buildList {
             add(providerTitle)
-            if (isAdjustable) add(levelLabel)
             if (isFavorite) add(localized(R.string.composer_model_favorite_description))
         }.joinToString(", ")
 }
@@ -135,7 +123,6 @@ data class OnePickerFooterSnapshot(val hiddenCount: Int, val showsAll: Boolean)
 @Stable
 class OnePickerListActions {
     var onPickModel: (OnePickerRowItem) -> Unit = {}
-    var onPickLevel: (OpenCodeModel, String?) -> Unit = { _, _ -> }
     var onToggleFavorite: (OpenCodeModel) -> Unit = {}
     var onToggleShowAllModels: () -> Unit = {}
     var onBeginSheetDrag: () -> Unit = {}
@@ -197,7 +184,7 @@ fun OnePickerListView(
     ) {
         sections.forEachIndexed { index, section ->
             item(key = "spacer-top-${section.id}", contentType = "inset") {
-                Spacer(Modifier.height(if (section.title.isEmpty()) 6.dp else 2.dp))
+                Spacer(Modifier.height(if (section.title.isEmpty()) 4.dp else 2.dp))
             }
             if (section.title.isNotEmpty()) {
                 item(key = "header-${section.id}", contentType = "header") {
@@ -211,7 +198,7 @@ fun OnePickerListView(
                     modifier = if (isSearching) Modifier else Modifier.animateItem(),
                 )
             }
-            item(key = "spacer-bottom-${section.id}", contentType = "inset") { Spacer(Modifier.height(8.dp)) }
+            item(key = "spacer-bottom-${section.id}", contentType = "inset") { Spacer(Modifier.height(4.dp)) }
         }
         if (bottomFooterRow != null && bottomFooterRow.hiddenCount > 0) {
             item(key = "footer", contentType = "footer") {
@@ -300,13 +287,13 @@ private fun OnePickerSectionHeader(title: String, isFirst: Boolean) {
         maxLines = 1,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 22.dp, end = 22.dp, top = if (isFirst) 2.dp else 12.dp, bottom = 4.dp)
+            .padding(start = 22.dp, end = 22.dp, top = if (isFirst) 2.dp else 10.dp, bottom = 2.dp)
             .semantics { heading() }
             .testTag("model-section-${title.lowercase().replace(" ", "-")}"),
     )
 }
 
-/** Provider mark, name (and provider), favorite badge, level menu. */
+/** Provider mark, name (and provider), favorite badge. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun OnePickerRowCell(item: OnePickerRowItem, actions: OnePickerListActions, modifier: Modifier = Modifier) {
@@ -387,7 +374,7 @@ private fun OnePickerRowCell(item: OnePickerRowItem, actions: OnePickerListActio
                                 )
                             }
                             .testTag("${item.idPrefix}-${item.model.id}")
-                            .padding(start = 22.dp, end = if (item.isAdjustable) 4.dp else 22.dp),
+                            .padding(horizontal = 22.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         OnePickerProviderMark(
@@ -418,7 +405,6 @@ private fun OnePickerRowCell(item: OnePickerRowItem, actions: OnePickerListActio
                         Spacer(Modifier.weight(0.0001f))
                     }
                 }
-                if (item.isAdjustable) OnePickerLevelButton(item, onPickLevel = { actions.onPickLevel(item.model, it) })
             }
         }
     }
@@ -427,65 +413,6 @@ private fun OnePickerRowCell(item: OnePickerRowItem, actions: OnePickerListActio
 /** A 0.35 s row hold (Android's long press is a little longer by default). */
 private fun rowHoldConfiguration(base: ViewConfiguration): ViewConfiguration = object : ViewConfiguration by base {
     override val longPressTimeoutMillis: Long get() = 350L
-}
-
-/** The level word (a menu of every level, highest first) at the row's end. */
-@Composable
-private fun OnePickerLevelButton(item: OnePickerRowItem, onPickLevel: (String?) -> Unit) {
-    val colors = OpenCodeTheme.colors
-    val scale = ModelLevelScale(item.model.variants)
-    val currentIndex = scale.index(item.shownLevel)
-    var menuOpen by remember { mutableStateOf(false) }
-    val tint = if (item.hasParsedSearchLevel) colors.text else colors.text.copy(alpha = item.levelAlpha.toFloat())
-    val step = { by: Int -> onPickLevel(scale.stepped(item.shownLevel, by)) }
-    val levelDescription = stringResource(R.string.composer_model_level_description, item.shortName)
-    val higherLevelText = stringResource(R.string.composer_model_level_higher_action)
-    val lowerLevelText = stringResource(R.string.composer_model_level_lower_action)
-    Box {
-        Row(
-            Modifier
-                .widthIn(min = 44.dp)
-                .heightIn(min = 44.dp)
-                .padding(end = 10.dp)
-                .clickable(role = Role.Button) { menuOpen = true }
-                .semantics {
-                    contentDescription = levelDescription
-                    stateDescription = item.levelLabel
-                    customActions = listOf(
-                        CustomAccessibilityAction(higherLevelText) { step(1); true },
-                        CustomAccessibilityAction(lowerLevelText) { step(-1); true },
-                    )
-                }
-                .testTag("${item.idPrefix}-level-${item.model.id}")
-                .padding(start = if (item.showsArc) 10.dp else 12.dp, end = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (item.showsArc) AnimatedLevelArc(scale, item.shownLevel, size = 14.dp, color = tint)
-            Text(
-                item.levelLabel,
-                style = OpenCodeTextStyles.subheadline,
-                fontWeight = if (item.hasParsedSearchLevel) FontWeight.Medium else FontWeight.Normal,
-                color = tint,
-                maxLines = 1,
-            )
-        }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            for (index in (0 until scale.count).reversed()) {
-                val option = scale.level(index)
-                DropdownMenuItem(
-                    text = { Text(ModelLevelScale.label(option)) },
-                    leadingIcon = { AnimatedLevelArc(scale, option, size = 15.dp) },
-                    trailingIcon = if (index == currentIndex) ({ OpenCodeIcon(SFSymbol.Checkmark, null) }) else null,
-                    onClick = {
-                        menuOpen = false
-                        onPickLevel(option)
-                    },
-                    modifier = Modifier.testTag("model-stack-level-${option ?: "default"}"),
-                )
-            }
-        }
-    }
 }
 
 /** A neutral Show All / Show Fewer row with the hidden count. */

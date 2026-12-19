@@ -235,4 +235,12 @@
         <item quantity="one">%1$s አስተያየት</item>
         <item quantity="other">%1$s አስተያየቶች</item>
     </plurals>
+    <string name="transcript_reply_speed">%1$s tok/s</string>
+    <string name="transcript_reply_speed_description">Output speed: %1$s tokens per second</string>
+    <string name="transcript_thought_expand">Show Full Thought</string>
+    <string name="transcript_thought_collapse">Show Less</string>
+    <string name="transcript_thought_expanded">Expanded</string>
+    <string name="transcript_thought_collapsed">Collapsed</string>
+    <string name="transcript_thought_hide_click_label">Hide the thought</string>
+    <string name="transcript_thought_show_click_label">Show the thought</string>
 </resources>

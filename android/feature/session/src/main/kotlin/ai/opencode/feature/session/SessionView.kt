@@ -45,6 +45,7 @@ import ai.opencode.feature.media.TranscriptMetrics
 import ai.opencode.feature.session.SessionFeature.Action
 import ai.opencode.feature.session.SessionFeature.State
 import ai.opencode.feature.session.header.HeaderBlurTunables
+import ai.opencode.feature.session.header.SessionHeaderBackdrop
 import ai.opencode.feature.session.header.SessionHeaderStyle
 import ai.opencode.feature.voice.FloatingCallCenter
 import ai.opencode.feature.voice.FloatingCallRestArea
@@ -75,6 +76,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -190,6 +192,7 @@ fun SessionView(
     val importer = rememberSessionAttachmentImporter(store)
     val colors = OpenCodeTheme.colors
     val density = LocalDensity.current
+    val safeTop = WindowInsets.statusBarsIgnoringVisibility.inContainer().asPaddingValues().calculateTopPadding()
     val attachmentMenu = rememberSessionAttachmentMenuState()
 
     // The header controls' laid-out height (dp); the backdrop follows it.
@@ -410,6 +413,13 @@ fun SessionView(
                 if (!isInertPreview) {
                     SessionComposerDismissArea(store, composerHost)
                 }
+                SessionHeaderBackdrop(
+                    hazeState = backdropHazeState,
+                    header = headerHeight,
+                    safeTop = safeTop,
+                    reduceTransparency = colors.highContrast,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
                 SessionHeaderControls(
                     store = store,
                     listContext = listContext,
@@ -419,7 +429,6 @@ fun SessionView(
                     onHeaderHeight = { headerHeight = it.roundToInt().toFloat() },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .background(colors.canvas)
                         .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                         .semantics {
                             isTraversalGroup = true

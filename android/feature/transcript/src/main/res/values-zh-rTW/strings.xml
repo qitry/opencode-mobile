@@ -217,4 +217,12 @@
     <plurals name="transcript_link_preview_comments">
         <item quantity="other">%1$s 則留言</item>
     </plurals>
+    <string name="transcript_reply_speed">%1$s tok/s</string>
+    <string name="transcript_reply_speed_description">輸出速度：每秒 %1$s 個詞元</string>
+    <string name="transcript_thought_expand">展開完整思考</string>
+    <string name="transcript_thought_collapse">收合</string>
+    <string name="transcript_thought_expanded">已展開</string>
+    <string name="transcript_thought_collapsed">已收合</string>
+    <string name="transcript_thought_hide_click_label">隱藏思考內容</string>
+    <string name="transcript_thought_show_click_label">顯示思考內容</string>
 </resources>

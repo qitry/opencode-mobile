@@ -45,19 +45,37 @@ sealed interface TranscriptEntry {
     data class Single(val item: OpenCodeTranscriptItem) : TranscriptEntry
     data class UserGroup(val groupID: String, val items: List<OpenCodeTranscriptItem>, val startsTurn: Boolean) : TranscriptEntry
     data class ToolGroup(val groupID: String, val tools: List<OpenCodeTranscriptItem>) : TranscriptEntry
+    data class ThoughtGroup(val groupID: String, val items: List<OpenCodeTranscriptItem>) : TranscriptEntry
 
     /**
      * After a finished reply: actions on the whole reply, such as Copy. Android carries the
      * assistant texts (items keep raw Markdown) and Copy parses and serializes them on tap
      * (`OpenCodeMarkdownBlock.markdown`).
      */
-    data class ReplyEnd(val endID: String, val texts: List<String>) : TranscriptEntry
+    data class ReplyEnd(
+        val endID: String,
+        val texts: List<String>,
+        val outputTokens: Int? = null,
+        val durationMillis: Long? = null,
+    ) : TranscriptEntry {
+        val tokensPerSecond: Double? get() = ReplyEnd.tokensPerSecond(outputTokens, durationMillis)
+
+        companion object {
+            fun tokensPerSecond(outputTokens: Int?, durationMillis: Long?): Double? {
+                val tokens = outputTokens ?: return null
+                val duration = durationMillis ?: return null
+                if (tokens <= 0 || duration <= 0L) return null
+                return tokens * 1000.0 / duration
+            }
+        }
+    }
 
     val id: String
         get() = when (this) {
             is Single -> item.id
             is UserGroup -> "user-$groupID"
             is ToolGroup -> "group-$groupID"
+            is ThoughtGroup -> "thought-$groupID"
             is ReplyEnd -> endID
         }
 
@@ -67,6 +85,7 @@ sealed interface TranscriptEntry {
             is Single -> listOf(item.id)
             is UserGroup -> items.map { it.id }
             is ToolGroup -> tools.map { it.id }
+            is ThoughtGroup -> items.map { it.id }
             is ReplyEnd -> emptyList()
         }
 
@@ -88,6 +107,7 @@ sealed interface TranscriptEntry {
     val groupMembers: List<OpenCodeTranscriptItem>?
         get() = when (this) {
             is ToolGroup -> tools
+            is ThoughtGroup -> items
             is UserGroup -> items
             else -> null
         }
@@ -132,6 +152,7 @@ sealed interface TranscriptEntry {
         get() = when (this) {
             is UserGroup -> "user"
             is ToolGroup -> "tools"
+            is ThoughtGroup -> "thoughts"
             is ReplyEnd -> "reply-end"
             is Single -> when (item) {
                 is OpenCodeTranscriptItem.AssistantMarkdown -> when {
@@ -164,6 +185,7 @@ sealed interface TranscriptEntry {
                     else -> RowInsets(flow, flow)
                 }
                 is ToolGroup -> RowInsets(flow, flow)
+                is ThoughtGroup -> RowInsets(flow, flow)
                 // Belongs to the reply above it; the next row is a new turn.
                 is ReplyEnd -> RowInsets(flow, turn)
             }
@@ -202,6 +224,7 @@ sealed interface TranscriptEntry {
 
         private sealed interface Run {
             data object Tools : Run
+            data object Thoughts : Run
             data class User(val promptID: String) : Run
         }
 
@@ -224,6 +247,7 @@ sealed interface TranscriptEntry {
             fun flush() {
                 when (kind) {
                     Run.Tools -> entries += ToolGroup(run[0].id, run.toList())
+                    Run.Thoughts -> entries += ThoughtGroup(run[0].id, run.toList())
                     is Run.User -> {
                         val startsTurn = entries.lastOrNull() !is UserGroup
                         entries += UserGroup(run[0].id, run.toList(), startsTurn)
@@ -242,16 +266,20 @@ sealed interface TranscriptEntry {
 
             val reply = mutableListOf<String>()
             var replyID: String? = null
+            var replyOutputTokens: Int? = null
+            var replyDurationMillis: Long? = null
             // The turn already shows how its run ended: the run's idle message repeats its last step's error.
             var turnHasRunError = false
             fun endReply() {
                 val id = replyID
                 if (id != null && reply.isNotEmpty()) {
                     flush()
-                    entries += ReplyEnd("reply-end-$id", reply.toList())
+                    entries += ReplyEnd("reply-end-$id", reply.toList(), replyOutputTokens, replyDurationMillis)
                 }
                 reply.clear()
                 replyID = null
+                replyOutputTokens = null
+                replyDurationMillis = null
             }
 
             for ((index, item) in items.withIndex()) {
@@ -269,8 +297,10 @@ sealed interface TranscriptEntry {
                         flush()
                         entries += Single(item)
                     }
-                    is OpenCodeTranscriptItem.Tool, is OpenCodeTranscriptItem.Notice, is OpenCodeTranscriptItem.Reasoning ->
+                    is OpenCodeTranscriptItem.Tool, is OpenCodeTranscriptItem.Notice ->
                         append(item, Run.Tools)
+                    is OpenCodeTranscriptItem.Reasoning ->
+                        append(item, Run.Thoughts)
                     is OpenCodeTranscriptItem.UserText, is OpenCodeTranscriptItem.UserImages, is OpenCodeTranscriptItem.UserFiles -> {
                         endReply()
                         turnHasRunError = false
@@ -287,6 +317,10 @@ sealed interface TranscriptEntry {
                         entries += Single(item)
                         // Text that parses to none adds nothing.
                         if (item.text.isNotBlank()) reply += item.text
+                        item.usage?.let { usage ->
+                            replyOutputTokens = (replyOutputTokens ?: 0) + usage.outputTokens
+                            usage.durationMillis?.let { replyDurationMillis = (replyDurationMillis ?: 0L) + it }
+                        }
                         replyID = item.id
                     }
                     is OpenCodeTranscriptItem.Compaction, is OpenCodeTranscriptItem.Info, is OpenCodeTranscriptItem.Undone -> {
@@ -318,8 +352,8 @@ sealed interface TranscriptEntry {
                 item is OpenCodeTranscriptItem.Tool && isPendingQuestion(item) ->
                     if (isRunningOrStreaming(item.call)) "passes" else "breaks"
                 item is OpenCodeTranscriptItem.Notice && item.goal != null -> "breaks"
-                item is OpenCodeTranscriptItem.Tool || item is OpenCodeTranscriptItem.Notice ||
-                    item is OpenCodeTranscriptItem.Reasoning -> "run:tools"
+                item is OpenCodeTranscriptItem.Tool || item is OpenCodeTranscriptItem.Notice -> "run:tools"
+                item is OpenCodeTranscriptItem.Reasoning -> "run:thoughts"
                 item is OpenCodeTranscriptItem.UserText || item is OpenCodeTranscriptItem.UserImages ||
                     item is OpenCodeTranscriptItem.UserFiles -> "run:user:${promptID(item) ?: item.id}"
                 item is OpenCodeTranscriptItem.SendFailure || item is OpenCodeTranscriptItem.RunRetry -> "passes"

@@ -2,13 +2,16 @@ package ai.opencode.feature.session
 
 import ai.opencode.core.ui.AccessibilityFocusTarget
 import ai.opencode.core.ui.OpenCodeIcon
-import ai.opencode.core.ui.OpenCodeIconSize
+import ai.opencode.core.ui.OpenCodeMenuDefaults
+import ai.opencode.core.ui.OpenCodeMenuItem
 import ai.opencode.core.ui.SFSymbol
 import android.view.View
 import android.view.accessibility.AccessibilityManager
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -97,12 +100,21 @@ internal fun View.focusMenuButtonForAccessibility(button: AccessibilityFocusTarg
 }
 
 @Composable
+internal fun SessionMenuContent(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .width(IntrinsicSize.Max)
+            .padding(vertical = OpenCodeMenuDefaults.containerPadding),
+        content = content,
+    )
+}
+
+@Composable
 internal fun MenuItem(label: String, symbol: SFSymbol, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(label) },
-        leadingIcon = { OpenCodeIcon(symbol, contentDescription = null, size = OpenCodeIconSize.small) },
+    OpenCodeMenuItem(
+        text = label,
         onClick = onClick,
         modifier = modifier,
-        contentPadding = MenuDefaults.DropdownMenuItemContentPadding,
+        leading = { OpenCodeIcon(symbol, contentDescription = null, size = OpenCodeMenuDefaults.iconSize) },
     )
 }

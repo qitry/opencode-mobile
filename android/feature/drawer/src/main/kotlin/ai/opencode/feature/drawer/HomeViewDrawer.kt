@@ -58,6 +58,8 @@ import ai.opencode.feature.drawer.style.DrawerMetrics
 import ai.opencode.feature.drawer.style.DrawerSectionBreak
 import ai.opencode.feature.drawer.style.DrawerTunables
 import ai.opencode.feature.drawer.switcher.ServerFlowTitle
+import ai.opencode.feature.drawer.usage.UsageInsightsEntryRow
+import ai.opencode.feature.drawer.usage.UsageInsightsPage
 import ai.opencode.feature.session.ComposerTunables
 import ai.opencode.feature.settings.whatsnew.WhatsNewFeature
 import ai.opencode.feature.voice.FloatingCallCenter
@@ -242,6 +244,17 @@ fun HomeDrawer(
             throw cancel
         }
     }
+    // Usage Insights over the list, with the same predictive back as Archived.
+    val usageTransition = rememberArchivedTransition(viewState.showsUsageInsights, reducedMotion)
+    PredictiveBackHandler(enabled = viewState.showsUsageInsights) { events ->
+        try {
+            events.collect { usageTransition.back.snapTo(it.progress) }
+            viewState.showsUsageInsights = false
+        } catch (cancel: CancellationException) {
+            usageTransition.back.animateTo(0f, MotionRole.Layout.animation(MotionPhase.Enter, reducedMotion))
+            throw cancel
+        }
+    }
     BackHandler(enabled = selection.isActive) { selection.clear() }
     // The bar keeps its last count while it leaves.
     var shownCount by remember { mutableIntStateOf(0) }
@@ -250,6 +263,7 @@ fun HomeDrawer(
         if (!isDrawerVisible) {
             selection.clear()
             viewState.showsArchived = false
+            viewState.showsUsageInsights = false
         }
     }
     // Archived's count is fetched each time the drawer shows, so another client's archiving shows too.
@@ -262,7 +276,16 @@ fun HomeDrawer(
             selection.clear()
             store.send(HomeFeature.Action.InboxSidebar(InboxSidebarFeature.Action.ArchivedSearchChanged("")))
             store.send(HomeFeature.Action.InboxSidebar(InboxSidebarFeature.Action.ArchivedListRequested))
+            viewState.showsUsageInsights = false
             viewState.showsArchived = true
+        }
+    }
+    val openUsageInsights: () -> Unit = remember(viewState) {
+        {
+            selection.clear()
+            viewState.endSearch()
+            viewState.showsArchived = false
+            viewState.showsUsageInsights = true
         }
     }
 
@@ -316,9 +339,10 @@ fun HomeDrawer(
             top = headerHeight.dp + DrawerTunables.topGap,
             bottom = controlsHeight.dp + insetBottom + footerBottom + DrawerTunables.bottomGap,
         )
-        // TalkBack reads only the Archived page while it covers the list and its title band.
-        val beneathArchived = (if (viewState.showsArchived) Modifier.clearAndSetSemantics {} else Modifier)
+        // TalkBack reads only the page while Archived or Usage Insights covers the list and its title band.
+        val beneathPage = (if (viewState.showsArchived || viewState.showsUsageInsights) Modifier.clearAndSetSemantics {} else Modifier)
             .archivedBeneath(archivedTransition, reducedMotion)
+            .archivedBeneath(usageTransition, reducedMotion)
         // Inbox Sidebar: the sessions as an inbox.
         if (inboxSidebarOn) InboxSidebarList(
             store = store,
@@ -330,7 +354,7 @@ fun HomeDrawer(
             held = selection::toggle,
             openCatchUp = viewState::openCatchUp,
             openArchived = openArchived,
-            modifier = Modifier.fillMaxSize().then(beneathArchived),
+            modifier = Modifier.fillMaxSize().then(beneathPage),
         ) else DrawerListView(
             store = store,
             pinDrag = pinDrag,
@@ -342,7 +366,7 @@ fun HomeDrawer(
             catchUpFocusRequests = viewState.catchUpFocusRequests,
             actions = actions,
             contentPadding = listPadding,
-            modifier = Modifier.fillMaxSize().then(beneathArchived),
+            modifier = Modifier.fillMaxSize().then(beneathPage),
         )
         // The list as the drawer's pan sees it: between the title band and the controls, which take
         // their own touches.
@@ -364,7 +388,7 @@ fun HomeDrawer(
                     isTraversalGroup = true
                     traversalIndex = -1f
                 }
-                .then(beneathArchived),
+                .then(beneathPage),
         ) {
             // Revealed by the list's scroll, so the list at rest reads clear.
             DrawerHeaderBackdrop(
@@ -373,36 +397,60 @@ fun HomeDrawer(
                 scrollState = viewState.headerScroll,
                 modifier = Modifier.matchParentSize(),
             )
-            Box(
+            Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = DrawerMetrics.rowEdge)
                     .padding(top = insetTop + DrawerHeaderTop, bottom = DrawerTunables.headerBottom),
-                contentAlignment = Alignment.CenterEnd,
             ) {
-                SelectionHeaderSwap(
-                    active = selection.isActive,
-                    bar = {
-                        val (main, overflow) = selectionActions(store, selection, pins = !inboxSidebarOn)
-                        DrawerSelectionBar(count = shownCount, onClose = selection::clear, actions = main, overflow = overflow)
-                    },
-                ) {
-                    val titleModifier = Modifier
+                Box(
+                    Modifier
                         .fillMaxWidth()
-                        .padding(start = DrawerMetrics.textInset, end = DrawerSearchPillDefaults.size + DrawerTunables.searchGap)
-                        .drawerSearchTitleFade(viewState.search)
-                    ServerFlowTitle(store = store, onManage = viewState::manageServers, modifier = titleModifier)
-                    DrawerSearchPill(
-                        state = viewState.search,
-                        text = search,
-                        onTextChange = { store.send(HomeFeature.Action.SearchChanged(it)) },
-                        reducedMotion = reducedMotion,
-                        onEnd = viewState::endSearch,
-                        keyboardHold = viewState.keyboardHold,
-                    )
+                        .padding(horizontal = DrawerMetrics.rowEdge),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    SelectionHeaderSwap(
+                        active = selection.isActive,
+                        bar = {
+                            val (main, overflow) = selectionActions(store, selection, pins = !inboxSidebarOn)
+                            DrawerSelectionBar(count = shownCount, onClose = selection::clear, actions = main, overflow = overflow)
+                        },
+                    ) {
+                        val titleModifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = DrawerMetrics.textInset, end = DrawerSearchPillDefaults.size + DrawerTunables.searchGap)
+                            .drawerSearchTitleFade(viewState.search)
+                        ServerFlowTitle(store = store, onManage = viewState::manageServers, modifier = titleModifier)
+                        DrawerSearchPill(
+                            state = viewState.search,
+                            text = search,
+                            onTextChange = { store.send(HomeFeature.Action.SearchChanged(it)) },
+                            reducedMotion = reducedMotion,
+                            onEnd = viewState::endSearch,
+                            keyboardHold = viewState.keyboardHold,
+                        )
+                    }
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = DrawerMetrics.rowEdge)
+                        .padding(top = 2.dp),
+                ) {
+                    UsageInsightsEntryRow(onClick = openUsageInsights)
                 }
             }
         }
+
+        if (viewState.showsUsageInsights || usageTransition.isVisible) UsageInsightsPage(
+            server = current,
+            onBack = { viewState.showsUsageInsights = false },
+            onOpenSession = { sessionID ->
+                viewState.showsUsageInsights = false
+                viewState.selectSession(sessionID)
+            },
+            contentPadding = PaddingValues(top = insetTop + DrawerHeaderTop, bottom = listPadding.calculateBottomPadding()),
+            modifier = Modifier.archivedPage(usageTransition, reducedMotion).swallowingTouches(),
+        )
 
         if (viewState.showsArchived || archivedTransition.isVisible) ArchivedPage(
             store = store,

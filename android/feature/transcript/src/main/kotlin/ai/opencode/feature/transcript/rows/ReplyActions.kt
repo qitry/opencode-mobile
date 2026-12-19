@@ -6,14 +6,18 @@ import ai.opencode.core.motion.Motion
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
+import ai.opencode.core.ui.appFormattingLocale
 import ai.opencode.feature.media.TranscriptMetrics
 import ai.opencode.feature.transcript.R
+import ai.opencode.feature.transcript.TranscriptEntry
 import ai.opencode.feature.transcript.markdown.OpenCodeMarkdownBlock
 import ai.opencode.feature.transcript.user.TranscriptDragPayload
 import ai.opencode.feature.transcript.user.transcriptDragSource
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
@@ -40,6 +44,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import java.text.NumberFormat
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.delay
@@ -76,13 +82,29 @@ object ReplyCopyGlyph {
     }
 }
 
+/** Formats a reply's output speed with one decimal in the app's formatting locale. */
+internal object ReplySpeed {
+    fun format(tokensPerSecond: Double, locale: Locale): String {
+        val format = NumberFormat.getNumberInstance(locale)
+        format.minimumFractionDigits = 1
+        format.maximumFractionDigits = 1
+        return format.format(tokensPerSecond)
+    }
+}
+
 /**
  * Under a finished reply: copy the whole reply as Markdown (iOS `ReplyActions`). The reply's
  * texts are parsed and serialized at tap time; `SessionFeature` plays `.tap` and writes the
  * clipboard for `TranscriptAction.CopyTextTapped`, as on iOS.
  */
 @Composable
-fun ReplyActions(texts: List<String>, modifier: Modifier = Modifier, onCopy: (String) -> Unit) {
+fun ReplyActions(
+    texts: List<String>,
+    modifier: Modifier = Modifier,
+    outputTokens: Int? = null,
+    durationMillis: Long? = null,
+    onCopy: (String) -> Unit,
+) {
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (!copied) return@LaunchedEffect
@@ -96,25 +118,46 @@ fun ReplyActions(texts: List<String>, modifier: Modifier = Modifier, onCopy: (St
     // Dragging the glyph carries the reply as Markdown (iOS `.markdownBlocks(blocks)`).
     val dragPayload = remember(texts) { TranscriptDragPayload.MarkdownBlocks(texts.flatMap { OpenCodeMarkdownBlock.blocks(it) }) }
     val label = if (copied) stringResource(CoreR.string.common_copied) else stringResource(R.string.transcript_reply_copy_description)
-    // Its slot already starts 15 dp out from the text, 1 dp from the screen's edge; the target goes no further.
-    ReplyCopyGlyph.Glyph(
-        copied = copied,
-        modifier = modifier
-            .offset(x = ReplyCopyGlyph.leading)
-            .rowHitTarget(
-                top = TranscriptMetrics.flowHalf,
-                bottom = ReplyCopyGlyph.targetBottom,
-                leading = 0.dp,
-                target = Modifier
-                    .transcriptDragSource(dragPayload, cornerRadius = 8.dp)
-                    .rowClickable(onClick = copy)
-                    .clearAndSetSemantics {
-                        contentDescription = label
-                        role = Role.Button
-                        onClick { copy(); true }
-                    },
-            ),
-    )
+    val speed = TranscriptEntry.ReplyEnd.tokensPerSecond(outputTokens, durationMillis)
+    val speedValue = speed?.let { ReplySpeed.format(it, appFormattingLocale()) }
+    val speedLabel = if (speedValue != null) stringResource(R.string.transcript_reply_speed, speedValue) else null
+    val speedDescription = if (speedValue != null) stringResource(R.string.transcript_reply_speed_description, speedValue) else null
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        // The glyph's 48 dp slot starts 15 dp left of the text edge; the speed sits just past its glyph.
+        horizontalArrangement = Arrangement.spacedBy((-24).dp),
+    ) {
+        // Its slot already starts 15 dp out from the text, 1 dp from the screen's edge; the target goes no further.
+        ReplyCopyGlyph.Glyph(
+            copied = copied,
+            modifier = Modifier
+                .offset(x = ReplyCopyGlyph.leading)
+                .rowHitTarget(
+                    top = TranscriptMetrics.flowHalf,
+                    bottom = ReplyCopyGlyph.targetBottom,
+                    leading = 0.dp,
+                    target = Modifier
+                        .transcriptDragSource(dragPayload, cornerRadius = 8.dp)
+                        .rowClickable(onClick = copy)
+                        .clearAndSetSemantics {
+                            contentDescription = label
+                            role = Role.Button
+                            onClick { copy(); true }
+                        },
+                ),
+        )
+        if (speedLabel != null && speedDescription != null) {
+            Text(
+                speedLabel,
+                Modifier.clearAndSetSemantics { contentDescription = speedDescription },
+                style = OpenCodeTextStyles.caption1.copy(fontFeatureSettings = "tnum"),
+                color = OpenCodeTheme.colors.secondaryText,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
 }
 
 /** A centred time, the day a step heavier, like Messages (iOS `TranscriptTimeStamp`). */

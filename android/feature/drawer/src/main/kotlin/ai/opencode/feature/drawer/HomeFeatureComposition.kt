@@ -449,6 +449,15 @@ private fun Reducer<State, Action>.homeChildrenObservers(feature: HomeFeature): 
         // A run a send started follows its session's state here, from wherever it changes (stream,
         // snapshots, the open screen, the background wait).
         .onChange({ it.sessionActivityRun }) { _, _, state -> feature.syncSessionActivity(state) }
+        // Any active run while the app is away gets followed in the background.
+        .onChange({ it.activeSessionIDs }) { old, new, state ->
+            if (!state.connection.isInBackground || old == new) return@onChange Reduced(state)
+            feature.ensureSessionActivity(state)
+        }
+        .onChange({ it.sessionDetail?.takeIf { detail -> detail.isRunning }?.session?.id }) { old, new, state ->
+            if (!state.connection.isInBackground || new == null || old == new) return@onChange Reduced(state)
+            feature.ensureSessionActivity(state)
+        }
         .onChange({ if (LabMarks.isEnabled) it.sessionIndicators else emptyMap() }) { old, _, state ->
             for ((sessionID, indicator) in state.sessionIndicators) {
                 if (old[sessionID] != indicator) LabMarks.mark("indicator:${indicator.labMarkName}", sessionID = sessionID)

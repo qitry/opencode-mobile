@@ -4,6 +4,8 @@ import ai.opencode.core.R as CoreR
 import ai.opencode.core.diagnostics.HidesFromScreenshots
 import ai.opencode.core.ui.OpenCodeButtonRole
 import ai.opencode.core.ui.OpenCodeIcon
+import ai.opencode.core.ui.OpenCodeMenuDefaults
+import ai.opencode.core.ui.OpenCodeMenuItem
 import ai.opencode.core.ui.OpenCodePrimaryButton
 import ai.opencode.core.ui.OpenCodeRadius
 import ai.opencode.core.ui.OpenCodeSecondaryButton
@@ -44,7 +46,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -303,9 +304,9 @@ private fun AccountRow(integration: OpenCodeIntegration, account: OpenCodeAccoun
             }
             DropdownMenu(expanded = menuShown, onDismissRequest = { menuShown = false }) {
                 if (account.identity == null) {
-                    DropdownMenuItem(
+                    OpenCodeMenuItem(
                         text = { Text(stringResource(R.string.settings_connections_rename)) },
-                        leadingIcon = { OpenCodeIcon(SFSymbol.Pencil, contentDescription = null) },
+                        leading = { OpenCodeIcon(SFSymbol.Pencil, contentDescription = null, size = OpenCodeMenuDefaults.iconSize) },
                         onClick = {
                             menuShown = false
                             send(Action.RenameTapped(credentialID))
@@ -313,9 +314,9 @@ private fun AccountRow(integration: OpenCodeIntegration, account: OpenCodeAccoun
                     )
                 }
                 val red = OpenCodeTheme.colors.destructive
-                DropdownMenuItem(
+                OpenCodeMenuItem(
                     text = { Text(stringResource(R.string.settings_connections_remove), color = red) },
-                    leadingIcon = { OpenCodeIcon(SFSymbol.Trash, contentDescription = null, tint = red) },
+                    leading = { OpenCodeIcon(SFSymbol.Trash, contentDescription = null, size = OpenCodeMenuDefaults.iconSize, tint = red) },
                     onClick = {
                         menuShown = false
                         send(Action.RemoveTapped(credentialID))

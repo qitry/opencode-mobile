@@ -215,7 +215,12 @@ object MarkdownPresentation {
                     url != null -> {
                         val offersMenu = MarkdownLinks.offersMenu(url)
                         val slotted = !group.codeAutolink && offersMenu
-                        val linkStyles = TextLinkStyles(SpanStyle(color = colors.link))
+                        val linkStyles = TextLinkStyles(
+                            SpanStyle(
+                                color = colors.link,
+                                textDecoration = if (group.runs.any { it.code }) null else TextDecoration.Underline,
+                            ),
+                        )
                         if (decoratesLinks && offersMenu) {
                             val host = slotHost(url)
                             if (host !in hosts) hosts += host

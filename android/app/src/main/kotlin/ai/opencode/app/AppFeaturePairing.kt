@@ -19,6 +19,7 @@ import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.OpenCodePairingLink
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.friendlyName
+import ai.opencode.server.randomServerName
 
 /*
  * Everything pairing in one place. Validating a pasted or scanned code, an unsolicited link waiting
@@ -144,7 +145,10 @@ internal fun beginPairing(link: OpenCodePairingLink, state: AppFeature.State): R
 internal fun redeem(link: OpenCodePairingLink, state: AppFeature.State): Reduced<AppFeature.State, AppFeature.Action> {
     val normalized = link.normalizedForRedemption
     val generation = state.connectionGeneration + 1
-    val attempt = AppFeature.ConnectionAttempt(id = generation, server = normalized.server)
+    val server = normalized.server.let { paired ->
+        if (paired.name.isNullOrBlank()) paired.copy(name = randomServerName(among = state.knownServers)) else paired
+    }
+    val attempt = AppFeature.ConnectionAttempt(id = generation, server = server)
     var recorded = state
     if (state.resonance.isShowing) {
         recorded = state.copy(

@@ -2,8 +2,14 @@ package ai.opencode.feature.system.liveactivity
 
 import ai.opencode.core.dependencies.TestClock
 import ai.opencode.feature.system.liveactivity.SessionActivityAttributes.ContentState.Phase
+import ai.opencode.server.OpenCodeClient
 import ai.opencode.server.OpenCodeLiveContentEvent
+import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.model.OpenCodeJSONValue
+import ai.opencode.server.model.OpenCodePendingRequests
+import ai.opencode.server.model.OpenCodePermissionRequest
+import ai.opencode.server.model.OpenCodeRunError
+import ai.opencode.server.model.OpenCodeSession
 import ai.opencode.server.model.OpenCodeToolCall
 import ai.opencode.server.model.OpenCodeTranscriptItem
 import kotlinx.coroutines.CoroutineScope
@@ -190,5 +196,111 @@ class SessionLiveActivityTests {
         val other = SessionActivityAttributes(serverKey = "0123456789ab", sessionID = "ses_next")
         throttle.update(step("Read"), other)
         assertEquals(listOf(start, step("Read")), sent)
+    }
+
+    // MARK: Run display (no timer)
+
+    @Test fun theRunNotificationShowsStatusTextWithoutATimer() {
+        val working = SessionRunDisplay(working())
+        assertEquals("Working", working.status)
+        assertEquals("Working", working.shortStatus)
+
+        val stepped = SessionRunDisplay(working(step = "Shell"))
+        assertEquals("Working · Shell", stepped.status)
+        assertEquals("Working", stepped.shortStatus)
+
+        val stale = SessionRunDisplay(working(step = "Shell"), isStale = true)
+        assertEquals("Last seen working · Shell", stale.status)
+        assertEquals("Last seen working", stale.shortStatus)
+
+        val asking = SessionRunDisplay(working().copy(phase = Phase.needsInput))
+        assertEquals("Needs your input", asking.status)
+        assertEquals("Input", asking.shortStatus)
+
+        val done = SessionRunDisplay(working().copy(phase = Phase.done, preview = "Fixed it."))
+        assertEquals("Done", done.status)
+        assertEquals("Done", done.shortStatus)
+
+        val failed = SessionRunDisplay(working().copy(phase = Phase.failed))
+        assertEquals("Failed", failed.status)
+        assertEquals("Failed", failed.shortStatus)
+    }
+
+    // MARK: Background service poll
+
+    private val runAttributes = SessionActivityAttributes(serverKey = "0123456789ab", sessionID = "ses_run")
+    private val pollServer = OpenCodeServer(url = "http://127.0.0.1:9", username = "", password = "")
+    private val pollSession = OpenCodeSession(
+        id = "ses_run",
+        serverTitle = "Fix upload",
+        projectID = "p",
+        directory = "/work",
+        updatedAt = Instant.ofEpochSecond(2_000),
+    )
+
+    private fun poller(
+        active: Boolean = true,
+        requests: OpenCodePendingRequests = OpenCodePendingRequests(permissions = emptyList()),
+        items: List<OpenCodeTranscriptItem> = emptyList(),
+        failGetSession: Boolean = false,
+    ): SessionRunPoller {
+        val client = OpenCodeClient.testValue.copy(
+            getSession = { _, _ ->
+                if (failGetSession) throw IllegalStateException("offline")
+                pollSession
+            },
+            isSessionActive = { _, _ -> active },
+            familyPendingRequests = { _, _, _ -> requests },
+            transcript = { _, _, _ -> items },
+        )
+        return SessionRunPoller(client) { key -> pollServer.takeIf { key == runAttributes.serverKey } }
+    }
+
+    @Test fun thePollerFollowsTheRunAndItsOutcome() = runBlocking {
+        val start = working().copy(title = "New session")
+        val workingResult = poller().poll(runAttributes, start, sawActive = false)
+        assertEquals(SessionRunPoll.Update(working().copy(title = "Fix upload"), sawActive = true), workingResult)
+
+        val permission = OpenCodePermissionRequest(id = "perm", sessionID = "ses_run", action = "edit", resources = emptyList())
+        val asking = poller(requests = OpenCodePendingRequests(permissions = listOf(permission)))
+            .poll(runAttributes, working(), sawActive = true)
+        assertEquals(SessionRunPoll.Update(working().copy(phase = Phase.needsInput), sawActive = true), asking)
+
+        val answered = poller().poll(runAttributes, working().copy(phase = Phase.needsInput), sawActive = true)
+        assertEquals(SessionRunPoll.Update(working(), sawActive = true), answered)
+
+        val done = poller(active = false, items = reply("Fixed it.\n\nMore detail.")).poll(runAttributes, working(), sawActive = true)
+        assertEquals(SessionRunPoll.Update(working().copy(phase = Phase.done, preview = "Fixed it."), sawActive = true), done)
+
+        val failedItems = listOf(
+            OpenCodeTranscriptItem.UserText(id = "msg_u1", text = "Go"),
+            OpenCodeTranscriptItem.RunError(id = "msg_a1-error", error = OpenCodeRunError(type = "provider.content-filter", message = "Blocked")),
+        )
+        val failed = poller(active = false, items = failedItems).poll(runAttributes, working(), sawActive = true)
+        assertEquals(SessionRunPoll.Update(working().copy(phase = Phase.failed), sawActive = true), failed)
+
+        val abortedItems = listOf(
+            OpenCodeTranscriptItem.UserText(id = "msg_u1", text = "Go"),
+            OpenCodeTranscriptItem.RunError(id = "msg_a1-error", error = OpenCodeRunError(type = "aborted", message = "Aborted")),
+        )
+        val stopped = poller(active = false, items = abortedItems).poll(runAttributes, working(), sawActive = true)
+        assertEquals(SessionRunPoll.End(sawActive = true), stopped)
+
+        val unknown = poller().poll(runAttributes, working(), sawActive = false)
+        assertEquals(SessionRunPoll.Unchanged(sawActive = false), unknown)
+
+        val failedRequest = poller(failGetSession = true).poll(runAttributes, working(), sawActive = false)
+        assertTrue(failedRequest is SessionRunPoll.Failure)
+
+        val missingServer = SessionRunPoller(OpenCodeClient.testValue) { null }.poll(runAttributes, working(), sawActive = false)
+        assertEquals(SessionRunPoll.End(sawActive = false), missingServer)
+    }
+
+    @Test fun thePollersPreviewIsTheLastReplysOpeningProseLine() {
+        val items = reply("```\nlet x = 1\n```\n\nThe test   raced\nthe timer.\n\nMore.")
+        assertEquals("The test raced the timer.", SessionLiveActivity.simplePreview(items))
+        assertEquals(SessionLiveActivity.Outcome.done, SessionLiveActivity.outcome(items))
+        assertEquals(null, SessionLiveActivity.outcome(reply("Fixed it.") + OpenCodeTranscriptItem.UserText(id = "msg_u2", text = "Next")))
+        assertEquals(null, SessionLiveActivity.simplePreview(reply("```\nlet x = 1\n```")))
     }
 }

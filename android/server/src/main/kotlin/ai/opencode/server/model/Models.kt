@@ -264,7 +264,15 @@ data class OpenCodeSession(
 }
 
 /** The context window the session's latest reply filled, as the TUI measures it. */
-data class OpenCodeContextUsage(val tokens: Int, val model: OpenCodeModelRef)
+data class OpenCodeContextUsage(
+    val tokens: Int,
+    val model: OpenCodeModelRef,
+    val input: Int = 0,
+    val output: Int = 0,
+    val reasoning: Int = 0,
+    val cacheRead: Int = 0,
+    val cacheWrite: Int = 0,
+)
 
 /** One read of the session's tail for context usage. */
 sealed interface OpenCodeContextReading {

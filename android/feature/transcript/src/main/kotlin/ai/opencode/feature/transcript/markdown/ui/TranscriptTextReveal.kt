@@ -1,5 +1,6 @@
 package ai.opencode.feature.transcript.markdown.ui
 
+import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.tuning.Tunable
 import ai.opencode.core.tuning.TuningStore
 import ai.opencode.feature.transcript.TranscriptTunables
@@ -20,7 +21,9 @@ import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalGraphicsContext
+import androidx.compose.ui.unit.dp
 
 /** Tunables. Each chunk reads them as it arrives, so a change shows on the next chunk without a relaunch. */
 object TextRevealTunables {
@@ -28,9 +31,10 @@ object TextRevealTunables {
     val sectionTitles = listOf("Text Reveal")
 
     val stagger = Tunable("transcript.textReveal.stagger", "Per-chunk stagger (s)", default = 0.0, range = 0.0..0.2, step = 0.005)
+    val wordStagger = Tunable("transcript.textReveal.wordStagger", "Per-word reveal stagger (s)", default = 0.012, range = 0.0..0.05, step = 0.002)
 
     fun register(store: TuningStore = TuningStore.shared) {
-        store.register(TranscriptTunables.Knobs.textFadeDuration, stagger)
+        store.register(TranscriptTunables.Knobs.textFadeDuration, stagger, wordStagger)
     }
 }
 
@@ -45,6 +49,7 @@ class TranscriptTextReveal {
     var now: () -> Double = { System.nanoTime() / 1e9 }
     var chunkDuration: () -> Double = { TranscriptTextReveal.duration }
     var chunkStagger: () -> Double = { TextRevealTunables.stagger.value }
+    var wordStagger: () -> Double = { TextRevealTunables.wordStagger.value }
 
     data class Arrival(
         /** Where in the block's characters the new text starts. */
@@ -52,6 +57,9 @@ class TranscriptTextReveal {
         val time: Double,
         val duration: Double = TranscriptTextReveal.duration,
     )
+
+    /** One word-sized piece of an arrival, with its own staggered fade clock. */
+    data class Token(val start: Int, val end: Int, val time: Double, val duration: Double)
 
     private class Record(
         var kind: Int,
@@ -174,9 +182,46 @@ class TranscriptTextReveal {
         }
 
         /** Ease-out from where the arrival's clock stands. */
-        fun opacity(arrival: Arrival, now: Double): Float {
-            val u = ((now - arrival.time) / maxOf(0.01, arrival.duration)).coerceIn(0.0, 1.0)
+        fun opacity(arrival: Arrival, now: Double): Float = opacity(arrival.time, arrival.duration, now)
+
+        fun opacity(time: Double, duration: Double, now: Double): Float {
+            val u = ((now - time) / maxOf(0.01, duration)).coerceIn(0.0, 1.0)
             return (1 - (1 - u) * (1 - u)).toFloat()
+        }
+
+        /** At most this many word delays within one arrival, so a long chunk never trails far behind. */
+        private const val maxWordSteps = 10
+
+        /**
+         * Splits each arrival's new characters into word-sized tokens, each starting a little after
+         * the previous one. Whitespace stays with the word before it so gaps never lead their word.
+         */
+        fun tokens(arrivals: List<Arrival>, text: CharSequence, wordStagger: Double = TextRevealTunables.wordStagger.value): List<Token> {
+            if (arrivals.isEmpty() || text.isEmpty()) return emptyList()
+            val sorted = arrivals.sortedBy { it.offset }
+            val out = ArrayList<Token>(sorted.size * 4)
+            for ((index, arrival) in sorted.withIndex()) {
+                val start = arrival.offset.coerceIn(0, text.length)
+                val next = if (index + 1 < sorted.size) sorted[index + 1].offset.coerceIn(start, text.length) else text.length
+                if (next <= start) continue
+                var pos = start
+                var word = 0
+                while (pos < next) {
+                    var end = pos
+                    if (text[end].isWhitespace()) {
+                        while (end < next && text[end].isWhitespace()) end++
+                    } else {
+                        while (end < next && !text[end].isWhitespace()) end++
+                        while (end < next && text[end].isWhitespace()) end++
+                    }
+                    if (end == pos) end = next
+                    val delay = if (wordStagger > 0) wordStagger * minOf(word, maxWordSteps) else 0.0
+                    out += Token(pos, end, arrival.time + delay, arrival.duration)
+                    pos = end
+                    word++
+                }
+            }
+            return out
         }
     }
 }
@@ -212,19 +257,23 @@ internal fun rememberRevealFrame(ends: Double?, now: () -> Double): androidx.com
 @Composable
 internal fun Modifier.arrivalFade(arrival: TranscriptTextReveal.Arrival?, reveal: TranscriptTextReveal): Modifier {
     val frame = rememberRevealFrame(arrival?.let { it.time + it.duration }, reveal.now)
-    return this then ArrivalFadeElement(arrival, reveal, frame)
+    val reduceMotion = rememberReduceMotion()
+    val risePx = if (reduceMotion) 0f else with(LocalDensity.current) { 6.dp.toPx() }
+    return this then ArrivalFadeElement(arrival, reveal, frame, risePx)
 }
 
 private data class ArrivalFadeElement(
     val arrival: TranscriptTextReveal.Arrival?,
     val reveal: TranscriptTextReveal,
     val frame: LongState,
+    val risePx: Float,
 ) : ModifierNodeElement<ArrivalFadeNode>() {
-    override fun create() = ArrivalFadeNode(arrival, reveal, frame)
+    override fun create() = ArrivalFadeNode(arrival, reveal, frame, risePx)
     override fun update(node: ArrivalFadeNode) {
         node.arrival = arrival
         node.reveal = reveal
         node.frame = frame
+        node.risePx = risePx
     }
 }
 
@@ -232,6 +281,7 @@ private class ArrivalFadeNode(
     var arrival: TranscriptTextReveal.Arrival?,
     var reveal: TranscriptTextReveal,
     var frame: LongState,
+    var risePx: Float,
 ) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
     private var layer: GraphicsLayer? = null
     private var layerOwner: GraphicsContext? = null
@@ -252,6 +302,7 @@ private class ArrivalFadeNode(
             layerOwner = graphics
         }
         activeLayer.alpha = opacity
+        activeLayer.translationY = (1f - opacity) * risePx
         activeLayer.record { this@draw.drawContent() }
         drawLayer(activeLayer)
     }

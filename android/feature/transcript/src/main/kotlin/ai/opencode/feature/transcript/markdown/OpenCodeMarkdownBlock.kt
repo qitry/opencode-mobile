@@ -404,7 +404,9 @@ data class OpenCodeMarkdownBlock(val id: Int, val kind: Kind) {
                     // A task item (`- [ ] ...`, `- [x] ...`) takes its box as the marker.
                     if (listMarker == "•") {
                         val lowered = text.lowercase()
-                        val box = taskMarkers.firstOrNull { lowered.startsWith("$it ") }
+                        val box = taskMarkers.firstOrNull {
+                            lowered == it || lowered.startsWith("$it ") || lowered.startsWith("$it\t")
+                        }
                         if (box != null) {
                             listMarker = box
                             text = SwiftText.trimWhitespace(text.substring(box.length))
@@ -801,7 +803,7 @@ data class OpenCodeMarkdownBlock(val id: Int, val kind: Kind) {
         }
 
         fun isListItem(line: String): Boolean {
-            if (line.startsWith("- ") || line.startsWith("* ") || line.startsWith("• ")) return true
+            if (line.startsWith("- ") || line.startsWith("* ") || line.startsWith("+ ") || line.startsWith("• ")) return true
             val digits = line.takeWhile { SwiftText.isNumber(it) }
             return digits.isNotEmpty() && line.startsWith(". ", digits.length)
         }

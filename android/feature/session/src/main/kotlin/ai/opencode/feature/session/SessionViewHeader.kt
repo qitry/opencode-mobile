@@ -15,6 +15,8 @@ import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeIconButton
 import ai.opencode.core.ui.OpenCodeIconButtonStyle
 import ai.opencode.core.ui.OpenCodeIconSize
+import ai.opencode.core.ui.OpenCodeMenuDivider
+import ai.opencode.core.ui.OpenCodeMenuItem
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.accessibilityFocusRequest
@@ -50,8 +52,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -455,76 +455,78 @@ private fun SessionMenu(
         modifier = if (room != Dp.Unspecified) Modifier.heightIn(max = room.coerceAtLeast(headerButtonSize)) else Modifier,
         properties = PopupProperties(focusable = false),
     ) {
-        MenuTakesTalkBackFocus(hostView, expanded, firstRow)
-        listContext.isPinned?.let { isPinned ->
+        SessionMenuContent {
+            MenuTakesTalkBackFocus(hostView, expanded, firstRow)
+            listContext.isPinned?.let { isPinned ->
+                MenuItem(
+                    if (isPinned) stringResource(R.string.session_unpin) else stringResource(R.string.session_pin),
+                    if (isPinned) SFSymbol.PinSlash else SFSymbol.Pin,
+                    Modifier.accessibilityFocusTarget(firstRow),
+                ) {
+                    menu(SessionSheetFeature.Action.PinTapped)
+                }
+            }
             MenuItem(
-                if (isPinned) stringResource(R.string.session_unpin) else stringResource(R.string.session_pin),
-                if (isPinned) SFSymbol.PinSlash else SFSymbol.Pin,
-                Modifier.accessibilityFocusTarget(firstRow),
-            ) {
-                menu(SessionSheetFeature.Action.PinTapped)
+                stringResource(CoreR.string.common_rename),
+                SFSymbol.Pencil,
+                if (listContext.isPinned == null) Modifier.accessibilityFocusTarget(firstRow) else Modifier,
+            ) { menu(SessionSheetFeature.Action.RenameTapped(currentTitle = renameTitle)) }
+            MenuItem(stringResource(R.string.session_copy_session_id), SFSymbol.SquareOnSquare) { menu(SessionSheetFeature.Action.CopySessionIDTapped) }
+            if (listContext.isPinned != null) {
+                MenuItem(
+                    if (listContext.isUnread) stringResource(R.string.session_mark_as_read) else stringResource(R.string.session_mark_as_unread),
+                    if (listContext.isUnread) SFSymbol.EnvelopeOpen else SFSymbol.EnvelopeBadge,
+                ) { menu(SessionSheetFeature.Action.ReadTapped) }
+                MenuItem(if (listContext.isMuted) stringResource(R.string.session_unmute) else stringResource(R.string.session_mute), if (listContext.isMuted) SFSymbol.Bell else SFSymbol.BellSlash) {
+                    menu(SessionSheetFeature.Action.MuteTapped)
+                }
             }
-        }
-        MenuItem(
-            stringResource(CoreR.string.common_rename),
-            SFSymbol.Pencil,
-            if (listContext.isPinned == null) Modifier.accessibilityFocusTarget(firstRow) else Modifier,
-        ) { menu(SessionSheetFeature.Action.RenameTapped(currentTitle = renameTitle)) }
-        MenuItem(stringResource(R.string.session_copy_session_id), SFSymbol.SquareOnSquare) { menu(SessionSheetFeature.Action.CopySessionIDTapped) }
-        if (listContext.isPinned != null) {
-            MenuItem(
-                if (listContext.isUnread) stringResource(R.string.session_mark_as_read) else stringResource(R.string.session_mark_as_unread),
-                if (listContext.isUnread) SFSymbol.EnvelopeOpen else SFSymbol.EnvelopeBadge,
-            ) { menu(SessionSheetFeature.Action.ReadTapped) }
-            MenuItem(if (listContext.isMuted) stringResource(R.string.session_unmute) else stringResource(R.string.session_mute), if (listContext.isMuted) SFSymbol.Bell else SFSymbol.BellSlash) {
-                menu(SessionSheetFeature.Action.MuteTapped)
+            OpenCodeMenuDivider()
+            MenuItem(stringResource(R.string.session_compact), SFSymbol.RectangleCompressVertical) { menu(SessionSheetFeature.Action.CompactTapped) }
+            MenuItem(stringResource(R.string.session_fork), SFSymbol.ArrowTriangleBranch) { menu(SessionSheetFeature.Action.ForkTapped) }
+            val exportExpandedState = stringResource(R.string.session_menu_export_expanded_description)
+            val exportCollapsedState = stringResource(R.string.session_menu_export_collapsed_description)
+            OpenCodeMenuItem(
+                text = stringResource(R.string.session_export),
+                onClick = { exportOpen = !exportOpen },
+                leading = { OpenCodeIcon(SFSymbol.SquareAndArrowUp, contentDescription = null, size = OpenCodeIconSize.small) },
+                trailing = {
+                    OpenCodeIcon(if (exportOpen) SFSymbol.ChevronUp else SFSymbol.ChevronDown, contentDescription = null, size = OpenCodeIconSize.small)
+                },
+                modifier = Modifier.semantics { stateDescription = if (exportOpen) exportExpandedState else exportCollapsedState },
+            )
+            if (exportOpen) {
+                OpenCodeMenuItem(
+                    text = stringResource(R.string.session_export_markdown),
+                    onClick = { menu(SessionSheetFeature.Action.ExportTapped(OpenCodeExportFormat.Markdown, title)) },
+                    contentPadding = PaddingWithIndent,
+                )
+                OpenCodeMenuItem(
+                    text = stringResource(R.string.session_export_json),
+                    onClick = { menu(SessionSheetFeature.Action.ExportTapped(OpenCodeExportFormat.Json, title)) },
+                    contentPadding = PaddingWithIndent,
+                )
             }
-        }
-        HorizontalDivider()
-        MenuItem(stringResource(R.string.session_compact), SFSymbol.RectangleCompressVertical) { menu(SessionSheetFeature.Action.CompactTapped) }
-        MenuItem(stringResource(R.string.session_fork), SFSymbol.ArrowTriangleBranch) { menu(SessionSheetFeature.Action.ForkTapped) }
-        val exportExpandedState = stringResource(R.string.session_menu_export_expanded_description)
-        val exportCollapsedState = stringResource(R.string.session_menu_export_collapsed_description)
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.session_export)) },
-            leadingIcon = { OpenCodeIcon(SFSymbol.SquareAndArrowUp, contentDescription = null, size = OpenCodeIconSize.small) },
-            trailingIcon = {
-                OpenCodeIcon(if (exportOpen) SFSymbol.ChevronUp else SFSymbol.ChevronDown, contentDescription = null, size = OpenCodeIconSize.small)
-            },
-            onClick = { exportOpen = !exportOpen },
-            modifier = Modifier.semantics { stateDescription = if (exportOpen) exportExpandedState else exportCollapsedState },
-        )
-        if (exportOpen) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.session_export_markdown)) },
-                onClick = { menu(SessionSheetFeature.Action.ExportTapped(OpenCodeExportFormat.Markdown, title)) },
-                contentPadding = PaddingWithIndent,
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.session_export_json)) },
-                onClick = { menu(SessionSheetFeature.Action.ExportTapped(OpenCodeExportFormat.Json, title)) },
-                contentPadding = PaddingWithIndent,
-            )
-        }
-        MenuItem(stringResource(R.string.session_media_title), SFSymbol.PhotoOnRectangle, Modifier.testTag("session-menu-media")) {
-            send(Action.SessionMediaTapped)
-        }
-        MenuItem(stringResource(R.string.session_info), SFSymbol.InfoCircle) { send(Action.SessionInfoTapped) }
-        if (developerMode) {
-            MenuItem("Report a Problem", SFSymbol.ExclamationmarkBubble, Modifier.testTag("session-menu-report-problem")) {
-                send(Action.ReportProblemTapped)
+            MenuItem(stringResource(R.string.session_media_title), SFSymbol.PhotoOnRectangle, Modifier.testTag("session-menu-media")) {
+                send(Action.SessionMediaTapped)
             }
-        }
-        if (listContext.isPinned != null) {
-            HorizontalDivider()
-            val red = OpenCodeTheme.colors.destructive
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.session_delete_session), color = red) },
-                leadingIcon = { OpenCodeIcon(SFSymbol.Trash, contentDescription = null, size = OpenCodeIconSize.small, tint = red) },
-                onClick = { menu(SessionSheetFeature.Action.DeleteTapped) },
-            )
+            MenuItem(stringResource(R.string.session_info), SFSymbol.InfoCircle) { send(Action.SessionInfoTapped) }
+            if (developerMode) {
+                MenuItem("Report a Problem", SFSymbol.ExclamationmarkBubble, Modifier.testTag("session-menu-report-problem")) {
+                    send(Action.ReportProblemTapped)
+                }
+            }
+            if (listContext.isPinned != null) {
+                OpenCodeMenuDivider()
+                val red = OpenCodeTheme.colors.destructive
+                OpenCodeMenuItem(
+                    text = { Text(stringResource(R.string.session_delete_session), color = red) },
+                    onClick = { menu(SessionSheetFeature.Action.DeleteTapped) },
+                    leading = { OpenCodeIcon(SFSymbol.Trash, contentDescription = null, size = OpenCodeIconSize.small, tint = red) },
+                )
+            }
         }
     }
 }
 
-private val PaddingWithIndent = PaddingValues(start = 48.dp, end = 12.dp)
+private val PaddingWithIndent = PaddingValues(start = 40.dp, end = 12.dp)

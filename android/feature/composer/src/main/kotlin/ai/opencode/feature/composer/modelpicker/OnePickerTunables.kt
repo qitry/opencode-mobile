@@ -41,7 +41,7 @@ import kotlin.math.roundToInt
  */
 object OnePickerTunables {
     /** "Compact height" (320…640). */
-    const val COMPACT_HEIGHT = 460.0
+    const val COMPACT_HEIGHT = 390.0
 
     /** "Side inset" (0…24). */
     const val SIDE_INSET = 8.0
@@ -59,10 +59,10 @@ object OnePickerTunables {
     const val BOTTOM_RADIUS = 16.0
 
     /** "Row height" (44…62). */
-    const val ROW_HEIGHT = 50.0
+    const val ROW_HEIGHT = 44.0
 
     /** "Recent rows" (0…6). */
-    const val RECENTS = 3
+    const val RECENTS = 2
 
     /** "Level dimness" (0.25…0.85). */
     const val LEVEL_ALPHA = 0.50

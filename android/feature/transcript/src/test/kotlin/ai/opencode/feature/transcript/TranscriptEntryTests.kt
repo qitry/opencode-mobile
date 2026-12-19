@@ -1,13 +1,16 @@
 package ai.opencode.feature.transcript
 
 import ai.opencode.feature.transcript.markdown.OpenCodeMarkdownBlock
+import ai.opencode.feature.transcript.rows.ReplySpeed
 import ai.opencode.feature.transcript.user.TranscriptUserMessage
 import ai.opencode.server.model.OpenCodeJSONValue
+import ai.opencode.server.model.OpenCodeMessageUsage
 import ai.opencode.server.model.OpenCodePendingInput
 import ai.opencode.server.model.OpenCodeQueuedInput
 import ai.opencode.server.model.OpenCodeDelivery
 import ai.opencode.server.model.OpenCodeToolCall
 import ai.opencode.server.model.OpenCodeTranscriptItem
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -51,16 +54,23 @@ class TranscriptEntryTests {
     }
 
     @Test
-    fun thoughtsCollapseWithTools() {
+    fun thoughtsStaySeparateFromTools() {
         val items = listOf(
-            OpenCodeTranscriptItem.Reasoning("m-reasoning-0", "Look first."), tool("read"),
-            OpenCodeTranscriptItem.Reasoning("m-reasoning-1", "Now edit."),
+            OpenCodeTranscriptItem.Reasoning("m-reasoning-0", "Look first."),
+            OpenCodeTranscriptItem.Reasoning("m-reasoning-1", "Then read."),
+            tool("read"),
+            OpenCodeTranscriptItem.Reasoning("m-reasoning-2", "Now edit."),
             OpenCodeTranscriptItem.AssistantMarkdown("answer", ""),
         )
         val entries = TranscriptEntry.build(items)
-        assertEquals(listOf("group-m-reasoning-0", "answer"), entries.map { it.id })
-        assertEquals(listOf("m-reasoning-0", "read", "m-reasoning-1"), entries[0].itemIDs)
-        assertEquals(0, TranscriptEntry.entryStart(2, items))
+        assertEquals(listOf("thought-m-reasoning-0", "group-read", "thought-m-reasoning-2", "answer"), entries.map { it.id })
+        assertEquals(listOf("m-reasoning-0", "m-reasoning-1"), entries[0].itemIDs)
+        assertEquals("thoughts", entries[0].layoutKind)
+        assertEquals(listOf("read"), entries[1].itemIDs)
+        assertEquals(listOf("m-reasoning-2"), entries[2].itemIDs)
+        assertEquals(0, TranscriptEntry.entryStart(1, items))
+        assertEquals(2, TranscriptEntry.entryStart(2, items))
+        assertEquals(3, TranscriptEntry.entryStart(3, items))
     }
 
     @Test
@@ -459,6 +469,43 @@ class TranscriptEntryTests {
     }
 
     @Test
+    fun replyEndSumsUsageAcrossTheReplyTurn() {
+        val items = listOf(
+            OpenCodeTranscriptItem.UserText("u1", "Why?"),
+            OpenCodeTranscriptItem.AssistantMarkdown("a1", "First part.", usage = OpenCodeMessageUsage(outputTokens = 100, durationMillis = 2_000)),
+            tool("t1"),
+            OpenCodeTranscriptItem.AssistantMarkdown("a2", "Second part.", usage = OpenCodeMessageUsage(outputTokens = 50, durationMillis = 1_000)),
+            OpenCodeTranscriptItem.UserText("u2", "And now?"),
+            OpenCodeTranscriptItem.AssistantMarkdown("a3", "Done.", usage = OpenCodeMessageUsage(outputTokens = 20, durationMillis = 500)),
+        )
+        val ends = TranscriptEntry.build(items).filterIsInstance<TranscriptEntry.ReplyEnd>()
+        assertEquals(2, ends.size)
+        assertEquals(150, ends[0].outputTokens)
+        assertEquals(3_000L, ends[0].durationMillis)
+        assertEquals(50.0, ends[0].tokensPerSecond ?: 0.0, 1e-9)
+        assertEquals(20, ends[1].outputTokens)
+        assertEquals(500L, ends[1].durationMillis)
+        assertEquals(40.0, ends[1].tokensPerSecond ?: 0.0, 1e-9)
+    }
+
+    @Test
+    fun replyEndOmitsSpeedWhenUsageOrDurationIsMissing() {
+        val noDuration = TranscriptEntry.build(
+            listOf(OpenCodeTranscriptItem.AssistantMarkdown("a1", "Done.", usage = OpenCodeMessageUsage(outputTokens = 20))),
+        ).filterIsInstance<TranscriptEntry.ReplyEnd>().single()
+        assertNull(noDuration.tokensPerSecond)
+        val noUsage = TranscriptEntry.build(
+            listOf(OpenCodeTranscriptItem.AssistantMarkdown("a1", "Done.")),
+        ).filterIsInstance<TranscriptEntry.ReplyEnd>().single()
+        assertNull(noUsage.outputTokens)
+        assertNull(noUsage.tokensPerSecond)
+        assertNull(TranscriptEntry.ReplyEnd.tokensPerSecond(10, 0L))
+        assertNull(TranscriptEntry.ReplyEnd.tokensPerSecond(0, 1_000L))
+        assertEquals("42.5", ReplySpeed.format(42.46, Locale.US))
+        assertEquals("42,5", ReplySpeed.format(42.46, Locale.GERMANY))
+    }
+
+    @Test
     fun copiedRepliesKeepTheirMarkdown() {
         val source = """
             |## Fix
@@ -508,15 +555,20 @@ class TranscriptEntryTests {
                 |- [x] Reply to Dmitriy
                 |  - [X] nested done
                 |- plain bullet
+                |+ plus bullet
+                |- [ ]
                 |1. [ ] numbered stays numbered
             """.trimMargin(),
         )
         val markers = blocks.mapNotNull { block ->
             (block.kind as? OpenCodeMarkdownBlock.Kind.ListItem)?.let { "${it.marker} ${it.text.text}" }
         }
-        assertEquals(listOf("[ ] Book dinner", "[x] Reply to Dmitriy", "[x] nested done", "• plain bullet"), markers)
         assertEquals(
-            "- [ ] Book dinner\n- [x] Reply to Dmitriy\n  - [x] nested done\n- plain bullet\n1. [ ] numbered stays numbered",
+            listOf("[ ] Book dinner", "[x] Reply to Dmitriy", "[x] nested done", "• plain bullet", "• plus bullet", "[ ] "),
+            markers,
+        )
+        assertEquals(
+            "- [ ] Book dinner\n- [x] Reply to Dmitriy\n  - [x] nested done\n- plain bullet\n- plus bullet\n- [ ] \n1. [ ] numbered stays numbered",
             OpenCodeMarkdownBlock.markdown(blocks),
         )
     }

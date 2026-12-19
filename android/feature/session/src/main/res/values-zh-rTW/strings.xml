@@ -329,4 +329,11 @@
     <string name="session_context_unknown_description">上下文用量未知</string>
     <string name="session_context_percent">%1$d%%</string>
     <string name="session_context_unknown_value">–</string>
+    <string name="session_context_input">輸入</string>
+    <string name="session_context_output">輸出</string>
+    <string name="session_context_reasoning">推理</string>
+    <string name="session_context_cache_read">快取讀取</string>
+    <string name="session_context_cache_write">快取寫入</string>
+    <string name="session_context_free">空閒</string>
+    <string name="session_context_thinking_level">思考強度</string>
 </resources>

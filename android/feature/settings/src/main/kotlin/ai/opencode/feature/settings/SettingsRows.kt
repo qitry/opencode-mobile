@@ -9,6 +9,9 @@ import androidx.compose.ui.text.font.FontWeight
 import ai.opencode.core.ui.OpenCodeTypography
 import androidx.compose.foundation.BorderStroke
 import ai.opencode.core.ui.OpenCodeIcon
+import ai.opencode.core.ui.OpenCodeMenuDefaults
+import ai.opencode.core.ui.OpenCodeMenuDivider
+import ai.opencode.core.ui.OpenCodeMenuItem
 import ai.opencode.core.ui.OpenCodeRadius
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
@@ -44,7 +47,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -431,17 +433,17 @@ fun <T> SettingsMenuRow(
         }
         TrailingDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             sections.forEachIndexed { index, (header, options) ->
-                if (index > 0) HorizontalDivider()
+                if (index > 0) OpenCodeMenuDivider()
                 if (header != null) {
                     Text(
                         header,
                         style = MaterialTheme.typography.labelMedium,
                         color = OpenCodeTheme.colors.secondaryText,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                     )
                 }
                 options.forEach { option ->
-                    DropdownMenuItem(
+                    OpenCodeMenuItem(
                         text = {
                             Column {
                                 Text(option.title)
@@ -450,11 +452,14 @@ fun <T> SettingsMenuRow(
                                 }
                             }
                         },
-                        leadingIcon = {
-                            Box(Modifier.width(20.dp)) {
-                                if (option.value == selection) {
-                                    OpenCodeIcon(SFSymbol.Checkmark, contentDescription = null, size = 18.dp, tint = OpenCodeTheme.colors.selection)
-                                }
+                        trailing = {
+                            if (option.value == selection) {
+                                OpenCodeIcon(
+                                    SFSymbol.Checkmark,
+                                    contentDescription = null,
+                                    size = OpenCodeMenuDefaults.iconSize,
+                                    tint = OpenCodeTheme.colors.selection,
+                                )
                             }
                         },
                         onClick = {

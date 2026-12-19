@@ -211,25 +211,25 @@ object DrawerTunables {
 
     // Spacing. The leading edge is derived (`rowEdge + textInset`).
     /** Row height. */
-    val rowHeight: Dp = 44.dp
+    val rowHeight: Dp = 40.dp
     /** Gap between rows. */
     val rowGap: Dp = 0.dp
     /** Highlight from the sides. */
-    val rowEdge: Dp = 10.dp
+    val rowEdge: Dp = 8.dp
     /** Text inside the highlight. */
-    val textInset: Dp = 10.dp
+    val textInset: Dp = 8.dp
     /** Status inside the highlight. */
-    val trailingInset: Dp = 12.dp
+    val trailingInset: Dp = 10.dp
     /** Highlight corner radius. */
     val rowCornerRadius: Dp = 10.dp
     /** Row text. */
     val rowFont: DrawerTextStyle = DrawerTextStyle.Subheadline
     /** Room above a header. */
-    val sectionAbove: Dp = 12.dp
+    val sectionAbove: Dp = 8.dp
     /** Header height. */
-    val sectionHeight: Dp = 30.dp
+    val sectionHeight: Dp = 28.dp
     /** Room below a header. */
-    val sectionBelow: Dp = 2.dp
+    val sectionBelow: Dp = 0.dp
     /** Header text. */
     val sectionFont: DrawerTextStyle = DrawerTextStyle.Headline
     /** Header tone. */
@@ -241,15 +241,15 @@ object DrawerTunables {
     /** Catch Up count. */
     val countFont: DrawerTextStyle = DrawerTextStyle.Subheadline
     /** Room above Catch Up. */
-    val shortcutsTop: Dp = 2.dp
+    val shortcutsTop: Dp = 0.dp
     /** Catch Up to What’s New. */
     val shortcutsGap: Dp = 0.dp
     /** Room below the shortcuts. */
     val shortcutsBelow: Dp = 0.dp
     /** Title band below. */
-    val headerBottom: Dp = 2.dp
+    val headerBottom: Dp = 0.dp
     /** Title to search. */
-    val searchGap: Dp = 10.dp
+    val searchGap: Dp = 8.dp
     /** Title text. */
     val titleFont: DrawerTextStyle = DrawerTextStyle.Title
     /** New Session button height. */
@@ -274,7 +274,7 @@ object DrawerTunables {
     /** Pinned and Recents. */
     val sectionBreak: DrawerSectionBreak = DrawerSectionBreak.Header
     /** Gap between sections. */
-    val sectionGap: Dp = 12.dp
+    val sectionGap: Dp = 8.dp
     /** Unread and waiting tone. */
     val unreadTone: DrawerTone = DrawerTone.Primary
     /** Read weight. */
@@ -345,7 +345,7 @@ object DrawerTunables {
     /** Wash stop (× title). */
     const val washStop: Float = 0.84f
     /** Room under the title. */
-    val topGap: Dp = 2.dp
+    val topGap: Dp = 0.dp
     /** Room above the controls. */
     val bottomGap: Dp = 12.dp
     /** Bottom edge. */

@@ -169,4 +169,36 @@
     <string name="drawer_appearance_preview_change_scroll">新文字出現時固定捲動位置。</string>
     <string name="drawer_appearance_preview_change_tools">讓**工具進度**一目了然。</string>
     <string name="drawer_notifications_change_error">無法變更通知設定，請再試一次。</string>
+    <string name="drawer_usage_insights_title">使用洞察</string>
+    <string name="drawer_usage_insights_refresh">重新整理</string>
+    <string name="drawer_usage_insights_cancel">取消</string>
+    <string name="drawer_usage_insights_progress">正在載入第 %1$d / %2$d 個工作階段</string>
+    <string name="drawer_usage_insights_loading">正在載入工作階段…</string>
+    <string name="drawer_usage_insights_load_failed_title">無法載入用量</string>
+    <string name="drawer_usage_insights_load_failed_message">請檢查網路連線後重試。</string>
+    <string name="drawer_usage_insights_empty_title">尚無用量</string>
+    <string name="drawer_usage_insights_empty_message">開始工作階段後，詞元用量和花費會顯示在這裡。</string>
+    <string name="drawer_usage_insights_total_tokens">總詞元</string>
+    <string name="drawer_usage_insights_total_cost">總花費</string>
+    <string name="drawer_usage_insights_sessions">工作階段</string>
+    <string name="drawer_usage_insights_models">模型</string>
+    <string name="drawer_usage_insights_token_distribution">詞元分布</string>
+    <string name="drawer_usage_insights_input">輸入</string>
+    <string name="drawer_usage_insights_cache_read">快取讀取</string>
+    <string name="drawer_usage_insights_cache_write">快取寫入</string>
+    <string name="drawer_usage_insights_output">輸出</string>
+    <string name="drawer_usage_insights_reasoning">推理</string>
+    <string name="drawer_usage_insights_no_tokens">尚無詞元用量紀錄。</string>
+    <string name="drawer_usage_insights_by_model">依模型</string>
+    <string name="drawer_usage_insights_daily_usage">每日用量</string>
+    <string name="drawer_usage_insights_daily_chart_description">最近 %1$d 天的每日詞元用量</string>
+    <string name="drawer_usage_insights_recent_sessions">最近工作階段</string>
+    <string name="drawer_usage_insights_tokens_value">%1$s 詞元</string>
+    <string name="drawer_usage_insights_percent">%1$d%%</string>
+    <string name="drawer_usage_insights_session_meta">%1$s · %2$s · %3$s</string>
+    <string name="drawer_usage_insights_unknown_model">未知模型</string>
+    <plurals name="drawer_usage_insights_failed_sessions">
+        <item quantity="other">有 %1$d 個工作階段無法讀取。</item>
+    </plurals>
+    <string name="drawer_usage_insights_partial_note">部分工作階段僅回報了輸出詞元。</string>
 </resources>

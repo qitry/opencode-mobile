@@ -13,6 +13,8 @@ import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.collectState
 import ai.opencode.core.ui.OpenCodeIcon
+import ai.opencode.core.ui.OpenCodeMenuDefaults
+import ai.opencode.core.ui.OpenCodeMenuItem
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
@@ -53,7 +55,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -569,15 +570,17 @@ fun FolderBrowserView(store: StoreOf<FolderBrowserFeature.State, FolderBrowserFe
             titleMenu = {
                 if (directory != null) {
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        for (ancestor in FolderBrowserFeature.ancestors(directory).asReversed()) {
-                            DropdownMenuItem(
-                                text = { Text(FolderBrowserFeature.name(ancestor)) },
-                                leadingIcon = { OpenCodeIcon(SFSymbol.Folder, contentDescription = null, size = 20.dp) },
-                                onClick = {
-                                    menuOpen = false
-                                    store.send(FolderBrowserFeature.Action.AncestorTapped(ancestor))
-                                },
-                            )
+                        SessionMenuContent {
+                            for (ancestor in FolderBrowserFeature.ancestors(directory).asReversed()) {
+                                OpenCodeMenuItem(
+                                    text = FolderBrowserFeature.name(ancestor),
+                                    onClick = {
+                                        menuOpen = false
+                                        store.send(FolderBrowserFeature.Action.AncestorTapped(ancestor))
+                                    },
+                                    leading = { OpenCodeIcon(SFSymbol.Folder, contentDescription = null, size = OpenCodeMenuDefaults.iconSize) },
+                                )
+                            }
                         }
                     }
                 }

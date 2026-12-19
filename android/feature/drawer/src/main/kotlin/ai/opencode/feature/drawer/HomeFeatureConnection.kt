@@ -95,14 +95,16 @@ internal fun HomeFeature.reduceConnection(state: State, action: Action): HomeRed
                 sharedStore.flush()
             }
         }
-        Reduced(state, Effect.merge(flush, flushPersistedComposer(state)))
+        val activity = prepareSessionActivityForBackground(state)
+        Reduced(activity.state, Effect.merge(flush, flushPersistedComposer(activity.state), activity.effect))
     }
 
     Action.SceneEnteredBackground -> {
         val sessionID = state.sessionDetail?.session?.id
         val synced = if (sessionID != null) state.syncingSeenItemsFromOpenDetail(sessionID) else state
         val s = synced.appLeft(dependency(AppAwayDate).now())
-        Reduced(s, waitToSettleSessionActivity(s))
+        val activity = prepareSessionActivityForBackground(s)
+        Reduced(activity.state, Effect.merge(activity.effect, waitToSettleSessionActivity(activity.state)))
     }
 
     is Action.ServerConnected -> {
@@ -361,6 +363,9 @@ private fun HomeFeature.snapshotRefreshed(state: State, action: Action.SnapshotR
     // A live call hears the list.
     val voiceNotified = notifyVoiceSnapshot(s, snapshotActive)
     s = voiceNotified.state
+    val sessionActivity = if (s.connection.isInBackground) prepareSessionActivityForBackground(s) else Reduced(s)
+    s = sessionActivity.state
+    val sessionActivityEffect = sessionActivity.effect
     var retry: Effect<Action> = Effect.none()
     if (unattributed) {
         val refreshed = refreshSnapshot(s)
@@ -401,13 +406,28 @@ private fun HomeFeature.snapshotRefreshed(state: State, action: Action.SnapshotR
                 subagentRuns,
                 searchesServer,
                 update,
+                sessionActivityEffect,
                 if (detail.isExternallyActive == runState) Effect.none()
                 else sendToDetail(s, SessionFeature.Action.ExternalRunStateChanged(runState)),
                 detailReconnected,
             ),
         )
     }
-    return Reduced(s, Effect.merge(attention, ancestry, prefetch, drained.effect, voiceSnapshot, detailActivity, subagentRuns, searchesServer, detailReconnected))
+    return Reduced(
+        s,
+        Effect.merge(
+            attention,
+            ancestry,
+            prefetch,
+            drained.effect,
+            voiceSnapshot,
+            detailActivity,
+            subagentRuns,
+            searchesServer,
+            sessionActivityEffect,
+            detailReconnected,
+        ),
+    )
 }
 
 private fun HomeFeature.activeAncestryResolved(state: State, resolved: Map<String, String>): HomeReduced {

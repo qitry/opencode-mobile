@@ -45,7 +45,7 @@ class TranscriptDisclosureState(verbosity: TranscriptVerbosity = TranscriptVerbo
      */
     var animateToggle: ((entryID: String, opening: Boolean, crossFades: Boolean, toggle: () -> Unit) -> Unit)? = null
 
-    enum class Kind { ToolGroups, Tools, Compactions, UserMessages, LinkLists }
+    enum class Kind { ToolGroups, Tools, Compactions, UserMessages, LinkLists, Thoughts }
 
     /** The reader's choice for [id], or how the row starts until they make one. */
     fun isOpen(kind: Kind, id: String, startsOpen: Boolean = false): Boolean = choices[kind.ordinal][id] ?: startsOpen
@@ -94,8 +94,10 @@ class TranscriptDisclosureState(verbosity: TranscriptVerbosity = TranscriptVerbo
                 val level = TranscriptVerbosity.entries.firstOrNull { it.name == saved[0].firstOrNull() } ?: TranscriptVerbosity.Low
                 val state = TranscriptDisclosureState(level)
                 for (kind in Kind.entries) {
-                    for (id in saved[1 + kind.ordinal * 2]) state.setOpen(kind, id, true)
-                    for (id in saved[2 + kind.ordinal * 2]) state.setOpen(kind, id, false)
+                    val opened = saved.getOrNull(1 + kind.ordinal * 2) ?: continue
+                    val closed = saved.getOrNull(2 + kind.ordinal * 2) ?: continue
+                    for (id in opened) state.setOpen(kind, id, true)
+                    for (id in closed) state.setOpen(kind, id, false)
                 }
                 state
             },

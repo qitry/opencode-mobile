@@ -451,7 +451,12 @@ internal fun HomeFeature.noteRunStarted(state: State, sessionID: String): HomeRe
     val started = sessionID !in s.activeSessionIDs
     s = s.copy(activeSessionIDs = s.activeSessionIDs + sessionID, runChangesDuringRefresh = s.runChangesDuringRefresh + (sessionID to true))
     if (started) s = s.persistingSnapshot(dependency(HomeSnapshotDate).now())
-    return if (s.isAttributed(sessionID, parents)) Reduced(s) else refreshSnapshot(s)
+    val refreshed = if (s.isAttributed(sessionID, parents)) Reduced(s) else refreshSnapshot(s)
+    if (!s.connection.isInBackground) return refreshed
+    val tracked = refreshed.state.sessionActivity
+    if (tracked != null && !tracked.content.phase.isSettled) return refreshed
+    val following = startSessionActivity(refreshed.state, sessionID, sawServerRun = true)
+    return Reduced(following.state, Effect.merge(refreshed.effect, following.effect))
 }
 
 /** A new stream or a new root: every family may have changed. */

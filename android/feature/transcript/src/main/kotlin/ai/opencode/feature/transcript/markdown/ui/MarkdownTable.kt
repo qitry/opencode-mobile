@@ -74,13 +74,18 @@ fun MarkdownTable(
                                 Box(Modifier)
                             } else {
                                 val key = selection?.copy(part = TranscriptSelectionLeafKey.tablePart(rowIndex, column))
-                                val textAlign = when (alignments[column]) {
+                                val alignment = alignments[column]
+                                val textAlign = when (alignment) {
                                     TableAlignment.Left -> TextAlign.Left
                                     TableAlignment.Center -> TextAlign.Center
                                     TableAlignment.Right -> TextAlign.Right
                                 }
+                                val cellTextStyle = (if (isHeader) headerStyle else cellStyle).copy(
+                                    textAlign = textAlign,
+                                    fontFeatureSettings = if (alignment == TableAlignment.Right) "tnum" else null,
+                                )
                                 ArrivingText(
-                                    cell, emptyList(), (if (isHeader) headerStyle else cellStyle).copy(textAlign = textAlign),
+                                    cell, emptyList(), cellTextStyle,
                                     if (isHeader) colors.secondaryText else colors.text,
                                     selectionKey = key,
                                 )

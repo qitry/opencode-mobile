@@ -190,7 +190,12 @@ sealed interface OpenCodeTranscriptItem {
 
     /** Trimmed, non-empty Markdown of one assistant text part. */
     @Serializable @SerialName("assistantMarkdown")
-    data class AssistantMarkdown(override val id: String, val text: String, val inProgress: Boolean = false) : OpenCodeTranscriptItem
+    data class AssistantMarkdown(
+        override val id: String,
+        val text: String,
+        val inProgress: Boolean = false,
+        val usage: OpenCodeMessageUsage? = null,
+    ) : OpenCodeTranscriptItem
 
     /** One thought's trimmed, non-empty text. Decoded only while Show Thinking is on. */
     @Serializable @SerialName("reasoning")
@@ -240,6 +245,10 @@ sealed interface OpenCodeTranscriptItem {
     @Serializable @SerialName("undone")
     data class Undone(override val id: String, val messages: Int) : OpenCodeTranscriptItem
 }
+
+/** Output tokens and wall-clock duration of one assistant message. */
+@Serializable
+data class OpenCodeMessageUsage(val outputTokens: Int, val durationMillis: Long? = null)
 
 /** A durable context compaction boundary, mirroring the TUI's states. */
 @Serializable

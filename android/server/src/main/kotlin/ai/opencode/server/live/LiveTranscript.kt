@@ -264,13 +264,25 @@ internal fun transcriptItems(message: MessagePayload): List<OpenCodeTranscriptIt
     "assistant" -> {
         var textOrdinal = 0
         var reasoningOrdinal = 0
+        val messageUsage = message.tokens?.let { tokens ->
+            val output = (tokens.output + tokens.reasoning).toInt()
+            if (output <= 0) return@let null
+            val duration = message.time?.let { time ->
+                val created = time.created
+                val completed = time.completed
+                if (created != null && completed != null && completed > created) (completed - created).toLong() else null
+            }
+            OpenCodeMessageUsage(output, duration)
+        }
+        var usagePending = messageUsage
         val parts = (message.content ?: emptyList()).mapNotNull<ContentPartPayload, OpenCodeTranscriptItem> { part ->
             when (part.type) {
                 "text" -> {
                     val partID = "${message.id}-text-$textOrdinal"
                     textOrdinal += 1
                     val text = part.text?.trimmedWhitespace()?.nonEmpty ?: return@mapNotNull null
-                    OpenCodeTranscriptItem.AssistantMarkdown(partID, text)
+                    val usage = usagePending?.also { usagePending = null }
+                    OpenCodeTranscriptItem.AssistantMarkdown(partID, text, usage = usage)
                 }
                 "reasoning" -> {
                     val partID = "${message.id}-reasoning-$reasoningOrdinal"
@@ -559,7 +571,15 @@ internal fun decodeContextUsage(data: ByteArray): OpenCodeContextReading {
         val model = message.model ?: continue
         val total = tokens.total
         if (total <= 0) return OpenCodeContextReading.Empty
-        return OpenCodeContextReading.Measured(OpenCodeContextUsage(total, model))
+        return OpenCodeContextReading.Measured(OpenCodeContextUsage(
+            tokens = total,
+            model = model,
+            input = tokens.input.toInt(),
+            output = tokens.output.toInt(),
+            reasoning = tokens.reasoning.toInt(),
+            cacheRead = tokens.cache.read.toInt(),
+            cacheWrite = tokens.cache.write.toInt(),
+        ))
     }
     return if (next == null) OpenCodeContextReading.Empty else OpenCodeContextReading.Inconclusive
 }
@@ -572,7 +592,15 @@ private fun contextUsage(payload: MessagesPayload): OpenCodeContextReading {
         val model = message.model?.ref ?: continue
         val total = tokens.total
         if (total <= 0) return OpenCodeContextReading.Empty
-        return OpenCodeContextReading.Measured(OpenCodeContextUsage(total, model))
+        return OpenCodeContextReading.Measured(OpenCodeContextUsage(
+            tokens = total,
+            model = model,
+            input = tokens.input.toInt(),
+            output = tokens.output.toInt(),
+            reasoning = tokens.reasoning.toInt(),
+            cacheRead = tokens.cache.read.toInt(),
+            cacheWrite = tokens.cache.write.toInt(),
+        ))
     }
     val reachedHistoryStart = payload.data.size <= CONTEXT_USAGE_MESSAGE_LIMIT && payload.cursor?.next == null
     return if (reachedHistoryStart) OpenCodeContextReading.Empty else OpenCodeContextReading.Inconclusive

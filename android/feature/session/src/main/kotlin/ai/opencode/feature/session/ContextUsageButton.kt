@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,6 +83,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * The composer's context window gauge: a circular progress ring around the used percentage.
@@ -421,6 +423,7 @@ private fun ThinkingLevelSection(
     var dragging by remember { mutableStateOf(false) }
     var dragPosition by remember(scale) { mutableFloatStateOf(currentIndex.toFloat()) }
     val position = remember(scale) { Animatable(currentIndex.toFloat()) }
+    val scope = rememberCoroutineScope()
     var trackWidthPx by remember { mutableIntStateOf(0) }
     val levelText = ModelLevelScale.label(scale.level(previewIndex))
     val inset = 8.dp
@@ -512,8 +515,11 @@ private fun ThinkingLevelSection(
                             }
                             change.consume()
                         }
-                        position.snapTo(dragPosition)
-                        dragging = false
+                        val release = dragPosition
+                        scope.launch {
+                            position.snapTo(release)
+                            dragging = false
+                        }
                     }
                 }
                 .semantics {

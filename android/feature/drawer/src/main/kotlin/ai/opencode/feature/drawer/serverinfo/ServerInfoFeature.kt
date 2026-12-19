@@ -41,27 +41,27 @@ class ServerInfoFeature : Reducer<ServerInfoFeature.State, ServerInfoFeature.Act
             val details = detailsFeature.reduce(state.details, ServerDetailsFeature.Action.Task)
             Reduced(
                 state.copy(details = details.state),
-                Effect.merge(details.effect.map(::Action.Details), loadVersion(state)),
+                Effect.merge(details.effect.map { Action.Details(it) }, loadVersion(state)),
             )
         }
         Action.RefreshTapped -> {
             val details = detailsFeature.reduce(state.details, ServerDetailsFeature.Action.RefreshPulled)
             Reduced(
                 state.copy(details = details.state),
-                Effect.merge(details.effect.map(::Action.Details), loadVersion(state)),
+                Effect.merge(details.effect.map { Action.Details(it) }, loadVersion(state)),
             )
         }
         Action.Disappeared -> {
             val details = detailsFeature.reduce(state.details, ServerDetailsFeature.Action.Disappeared)
             Reduced(
                 state.copy(details = details.state),
-                Effect.merge(details.effect.map(::Action.Details), Effect.cancel(CancelID.Version)),
+                Effect.merge(details.effect.map { Action.Details(it) }, Effect.cancel(CancelID.Version)),
             )
         }
         is Action.VersionLoaded -> Reduced(state.copy(version = action.version))
         is Action.Details -> {
             val details = detailsFeature.reduce(state.details, action.action)
-            Reduced(state.copy(details = details.state), details.effect.map(::Action.Details))
+            Reduced(state.copy(details = details.state), details.effect.map { Action.Details(it) })
         }
     }
 

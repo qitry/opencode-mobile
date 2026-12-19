@@ -301,6 +301,10 @@
     <string name="session_pasted_text_viewer_screen_title">Pasted Text Viewer</string>
     <string name="session_context_summary">%1$d%% of %2$s</string>
     <string name="session_context_accessibility_value">%1$d%% used of %2$s tokens</string>
+    <string name="session_context_button_description">Context: %1$s</string>
+    <string name="session_context_unknown_description">Context usage unknown</string>
+    <string name="session_context_percent">%1$d%%</string>
+    <string name="session_context_unknown_value">–</string>
 
     <!-- Starter prompts (shown, then sent as the person’s message) -->
     <string name="session_starter_project_purpose">What does this project do?</string>

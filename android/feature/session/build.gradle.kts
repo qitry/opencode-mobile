@@ -21,6 +21,9 @@ dependencies {
     // ProviderIcon: OpenCode's provider logos ship, drawn by Coil.
     implementation(libs.coil.compose)
     implementation(libs.coil.svg)
+    // Backdrop blur behind the floating composer.
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
     // android.icu (SessionContextText's compact window) in the ported SessionSheetTests line.
     testImplementation(libs.robolectric)
 }

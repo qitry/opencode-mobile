@@ -7,14 +7,12 @@ import ai.opencode.core.sharing.ExperimentalFeature
 import ai.opencode.core.sharing.SharedKeys
 import ai.opencode.core.sharing.shared
 import ai.opencode.core.ui.OpenCodeSurfaces
-import ai.opencode.core.ui.OpenCodeRadius
+import ai.opencode.core.ui.OpenCodeShape
 import ai.opencode.feature.drawer.list.DrawerOtherServer
 import ai.opencode.feature.drawer.list.DrawerSessionListOptions
 import ai.opencode.server.ServerSharedKeys
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.foundation.shape.RoundedCornerShape
-import ai.opencode.feature.drawer.style.drawerCanvas
 import ai.opencode.core.dependencies.dependency
 import ai.opencode.core.haptics.Haptic
 import ai.opencode.core.haptics.HapticsClient
@@ -308,7 +306,7 @@ fun HomeDrawer(
     Box(
         modifier
             .fillMaxSize()
-            .background(colors.drawerCanvas)
+            .background(colors.canvas)
             // TalkBack reads top to bottom, list and bottom bar: the title and search, the list,
             // then New Session and Settings. The bands lie over the full-height list, so without an
             // order TalkBack read the controls first.
@@ -536,14 +534,11 @@ private fun DrawerNewSessionButton(enabled: Boolean, onClick: () -> Unit) {
     val height = DrawerTunables.footerHeight.value
     val bearing = DrawerTunables.footerGlyphBearing.value * glyph / 17f
     val rise = DrawerTunables.footerGlyphRise.value * glyph / 17f
-    val tint = if (enabled) colors.text else colors.tertiaryText
+    val tint = if (enabled) colors.canvas else colors.canvas.copy(alpha = 0.5f)
     val newSession = stringResource(R.string.drawer_new_session)
     Surface(
-        // The desktop's floating control: the popover fill, hairline ring and a soft shadow, at the
-        // floating panels' radius so the tall footer buttons don't read as keys.
-        shape = RoundedCornerShape(OpenCodeRadius.panel),
-        color = OpenCodeSurfaces.color,
-        border = OpenCodeSurfaces.border,
+        shape = OpenCodeShape.capsule,
+        color = colors.text,
         shadowElevation = OpenCodeSurfaces.raisedShadow,
         contentColor = tint,
         modifier = Modifier
@@ -573,7 +568,7 @@ private fun DrawerNewSessionButton(enabled: Boolean, onClick: () -> Unit) {
             )
             Text(
                 newSession,
-                style = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.Medium),
+                style = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.Bold),
                 color = tint,
                 maxLines = 1,
             )
@@ -626,7 +621,7 @@ private fun DrawerFooterTrailing(
             }
         }
         Surface(
-            shape = RoundedCornerShape(OpenCodeRadius.panel),
+            shape = OpenCodeShape.capsule,
             color = OpenCodeSurfaces.color,
             border = OpenCodeSurfaces.border,
             shadowElevation = OpenCodeSurfaces.raisedShadow,

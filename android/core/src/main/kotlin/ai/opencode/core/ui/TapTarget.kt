@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.semantics
@@ -72,12 +73,17 @@ fun OpenCodeIconButton(
             OpenCodeIcon(symbol, contentDescription = contentDescription, size = iconSize)
         }
         OpenCodeIconButtonStyle.Circle -> {
-            val container = tint ?: OpenCodeSurfaces.neutralFill
+            val container = tint ?: OpenCodeSurfaces.color
+            val circleFace = if (tint == null) {
+                face.shadow(OpenCodeSurfaces.raisedShadow, OpenCodeShape.circle, clip = false)
+            } else {
+                face
+            }
             OutlinedIconButton(
                 onClick = onClick,
-                modifier = face,
+                modifier = circleFace,
                 enabled = enabled,
-                shape = OpenCodeShape.card,
+                shape = OpenCodeShape.circle,
                 colors = IconButtonDefaults.outlinedIconButtonColors(
                     containerColor = container,
                     contentColor = tint?.highContrastForeground() ?: OpenCodeTheme.colors.text,

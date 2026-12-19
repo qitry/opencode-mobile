@@ -115,6 +115,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -142,8 +145,8 @@ object ComposerMetrics {
     /** `composer.size.barHeight`. */
     const val barHeight = 56f
 
-    /** `composer.size.cornerRadius`; on this branch the desktop dock's 12. */
-    const val cornerRadius = 12f
+    /** `composer.size.cornerRadius`. */
+    const val cornerRadius = 26f
 
     /** `composer.spacing.innerHorizontal`. */
     const val innerHorizontal = 6f
@@ -209,6 +212,24 @@ private fun Modifier.callSurface(shape: () -> Shape, color: Color, border: Color
     shadowElevation = 1.5.dp.toPx()
     clip = false
 }.drawBehind {
+    val outline = shape().createOutline(size, layoutDirection, this)
+    drawOutline(outline, color)
+    if (border.isSpecified) drawOutline(outline, border, style = Stroke(1.dp.toPx()))
+}
+
+private const val COMPOSER_GLASS_SHADOW_DP = 8f
+
+/** The composer's frosted card: shadow, optional backdrop blur, translucent fill and hairline. */
+private fun Modifier.composerGlassSurface(
+    shape: () -> Shape,
+    color: Color,
+    border: Color,
+    haze: Modifier,
+): Modifier = graphicsLayer {
+    this.shape = shape()
+    shadowElevation = COMPOSER_GLASS_SHADOW_DP.dp.toPx()
+    clip = true
+}.then(haze).drawBehind {
     val outline = shape().createOutline(size, layoutDirection, this)
     drawOutline(outline, color)
     if (border.isSpecified) drawOutline(outline, border, style = Stroke(1.dp.toPx()))
@@ -445,11 +466,19 @@ fun ComposerSurface(
         Motion.dim.animation(reduceMotion = reduceMotion),
         label = "expansionDim",
     )
-    val surfaceColor = VoiceCallSurfaceDefaults.color
-    val surfaceBorder = VoiceCallSurfaceDefaults.border
+    val colors = OpenCodeTheme.colors
+    val surfaceColor = if (colors.isDark) colors.floating.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.78f)
+    val surfaceBorder = colors.border
     val cornerRadius = ComposerMetrics.cornerRadius
     val showsExpansion = activeExpansion?.isShown == true || (activeExpansion != null && expansionReach > 0)
     val glassFullAlpha by animateFloatAsState(if (surfaceExpanded) 1f else 0f, Motion.reducedFadeSpec(), label = "surfaceFull")
+    val backdropHazeState = LocalComposerBackdropHaze.current
+    val blurStyle = remember { HazeBlurStyle { blurRadius(22.dp); noiseFactor(0.06f) } }
+    val haze = if (backdropHazeState != null) {
+        Modifier.hazeBlur(input = HazeInput.Sources(backdropHazeState), style = blurStyle)
+    } else {
+        Modifier
+    }
 
     Layout(
         modifier = modifier,
@@ -475,11 +504,11 @@ fun ComposerSurface(
                         Modifier
                             .fillMaxSize()
                             .graphicsLayer { alpha = 1f - glassFullAlpha }
-                            .callSurface({ TopInsetRect(extent(), cornerRadius) }, surfaceColor, surfaceBorder),
+                            .composerGlassSurface({ TopInsetRect(extent(), cornerRadius) }, surfaceColor, surfaceBorder, haze),
                     )
-                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = glassFullAlpha }.callSurface(RoundedCornerShape(cornerRadius.dp), surfaceColor, surfaceBorder))
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = glassFullAlpha }.composerGlassSurface({ RoundedCornerShape(cornerRadius.dp) }, surfaceColor, surfaceBorder, haze))
                 } else {
-                    Box(Modifier.fillMaxSize().callSurface({ TopInsetRect(unrevealed(), cornerRadius) }, surfaceColor, surfaceBorder))
+                    Box(Modifier.fillMaxSize().composerGlassSurface({ TopInsetRect(unrevealed(), cornerRadius) }, surfaceColor, surfaceBorder, haze))
                 }
             }
             Box(
@@ -498,7 +527,7 @@ fun ComposerSurface(
                     Modifier
                         .layoutId(SurfaceSlot.panel)
                         .graphicsLayer {
-                            shape = BottomRevealShape(min(panelReveal(), extent()), 28f)
+                            shape = BottomRevealShape(min(panelReveal(), extent()), cornerRadius)
                             clip = true
                         }
                         .then(if (panelShown) Modifier else Modifier.blocksTouches())

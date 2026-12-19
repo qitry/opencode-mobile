@@ -7,6 +7,7 @@ import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeMinTapTarget
 import ai.opencode.core.ui.OpenCodeShape
+import ai.opencode.core.ui.OpenCodeSurfaces
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.rememberHighContrast
@@ -80,8 +81,10 @@ fun DrawerButton(
     val unreadState = stringResource(R.string.drawer_button_unread_state)
     Box(modifier.size(size), contentAlignment = Alignment.CenterStart) {
         Surface(
-            shape = OpenCodeShape.control,
-            color = Color.Transparent,
+            shape = OpenCodeShape.circle,
+            color = OpenCodeSurfaces.color,
+            border = OpenCodeSurfaces.border,
+            shadowElevation = OpenCodeSurfaces.raisedShadow,
             contentColor = OpenCodeTheme.colors.text,
             modifier = Modifier.size(size),
         ) {

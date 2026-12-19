@@ -79,10 +79,10 @@ import kotlin.math.max
 import kotlin.math.min
 
 /*
- * A drawer session row. The project tile, the fading title, the status (the Working ring or a dot),
- * the selected highlight and the time the reveal slides in all live in the slide, which the time
- * reveal moves; the touch surface ([drawerRowInteraction]: tap, hold to select, lift to pin or
- * reorder) stays put over the row.
+ * A drawer session row. The fading title, the status (the Working ring or a dot), the selected
+ * highlight and the time the reveal slides in all live in the slide, which the time reveal moves;
+ * the touch surface ([drawerRowInteraction]: tap, hold to select, lift to pin or reorder) stays put
+ * over the row.
  *
  * Per-frame values (the reveal's offset and progress, the pin drag's translation, the card-edge
  * fade) are read in layer and draw blocks only, so neither a reveal nor a drag recomposes a row.
@@ -396,25 +396,14 @@ fun DrawerListSessionCell(
                         .padding(start = DrawerMetrics.textInset, end = DrawerMetrics.trailingInset + closeInset),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // The check takes the project tile's place while the drawer selects.
-                    val side = DrawerListProjectTile.side(DrawerTunables.projectIconSize, density.fontScale)
+                    val checkSize = 20.dp
                     SelectionLead(
                         checked = row.checked,
-                        restWidth = if (row.project != null) side + DrawerTunables.projectIconGap else 0.dp,
-                        selectWidth = side + DrawerTunables.projectIconGap,
-                        checkSize = 20.dp,
-                    ) {
-                        if (row.project != null) {
-                            DrawerListProjectTile(
-                                project = row.project,
-                                server = row.server,
-                                muted = row.muted,
-                                side = side,
-                                increasedContrast = row.increasedContrast,
-                                reducedMotion = row.reducedMotion,
-                            )
-                        }
-                    }
+                        restWidth = 0.dp,
+                        selectWidth = checkSize + 8.dp,
+                        checkSize = checkSize,
+                        rest = {},
+                    )
                     DrawerListTitleView(
                         text = row.session.title,
                         style = titleStyle,

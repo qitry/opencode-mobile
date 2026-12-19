@@ -4,6 +4,7 @@ import ai.opencode.core.motion.MotionPhase
 import ai.opencode.core.motion.MotionReduce
 import ai.opencode.core.motion.MotionRole
 import ai.opencode.core.motion.rememberReduceMotion
+import ai.opencode.feature.drawer.style.DrawerMetrics
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,8 +30,8 @@ import androidx.compose.ui.unit.lerp
 import kotlin.math.abs
 
 /**
- * A row's lead while the drawer selects: [rest] (the project tile, or the Inbox Sidebar's dot)
- * crossfades and shrinks into the [SelectionCheck], and the lead widens from [restWidth] to
+ * A row's lead while the drawer selects: [rest] (an optional leading mark, or nothing) crossfades
+ * and shrinks into the [SelectionCheck], and the lead widens from [restWidth] to
  * [selectWidth]. The held row's check pops in first; the others follow in a wave out from it, one
  * stagger step per row's height away. Leaving plays it back at once. Reduce Motion fades.
  */
@@ -52,7 +53,7 @@ internal fun SelectionLead(
     val mode = remember { Animatable(if (selecting) 1f else 0f) }
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val wasSelecting = remember { booleanArrayOf(selecting) }
-    val rowStep = with(LocalDensity.current) { 48.dp.toPx() }
+    val rowStep = with(LocalDensity.current) { DrawerMetrics.rowHeight.toPx() }
 
     // The held row is the one chosen as selection begins. Side effects run before any row's
     // launched effect, so the wave knows where it starts.

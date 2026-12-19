@@ -11,6 +11,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -22,20 +23,20 @@ import androidx.compose.ui.window.DialogProperties
  * a small shadow. No tonal elevation. For what Material's theme can't express.
  */
 object OpenCodeSurfaces {
-    /** Dialogs and popovers (desktop dialog ~10–12 px). */
-    val dialogShape: Shape = RoundedCornerShape(OpenCodeRadius.panel)
+    /** Dialogs and popovers. */
+    val dialogShape: Shape = RoundedCornerShape(24.dp)
 
     /** Popovers, menus and floating panels. */
-    val popoverShape: Shape = RoundedCornerShape(OpenCodeRadius.card)
+    val popoverShape: Shape = RoundedCornerShape(20.dp)
 
     /** The hairline every floating surface wears. */
     val hairline: Dp = 1.dp
 
-    /** A small shadow under surfaces that float over content (desktop `--v2-elevation-raised`). */
-    val raisedShadow: Dp = 1.5.dp
+    /** A soft shadow under surfaces that float over content. */
+    val raisedShadow: Dp = 4.dp
 
-    /** Popovers and menus (desktop `--shadow-md`). */
-    val popoverShadow: Dp = 4.dp
+    /** Popovers and menus. */
+    val popoverShadow: Dp = 8.dp
 
     /** The floating surface's fill: white in light, a step above the canvas in dark. */
     val color: Color
@@ -78,7 +79,7 @@ fun Modifier.openCodeHairline(shape: Shape): Modifier =
     border(OpenCodeSurfaces.hairline, OpenCodeTheme.colors.border, shape)
 
 /**
- * Material's [AlertDialog] as the desktop's dialog: floating fill, hairline ring, 12 dp corners.
+ * Material's [AlertDialog] as the OpenCode dialog: floating fill, hairline ring, soft shadow.
  * Semantics, buttons and dismissal are Material's.
  */
 @Composable
@@ -96,7 +97,7 @@ fun OpenCodeAlertDialog(
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = confirmButton,
-        modifier = modifier.openCodeHairline(shape),
+        modifier = modifier.shadow(OpenCodeSurfaces.popoverShadow, shape, clip = false).openCodeHairline(shape),
         dismissButton = dismissButton,
         icon = icon,
         title = title?.let { content -> { ProvideTextStyle(OpenCodeTextStyles.headline) { content() } } },

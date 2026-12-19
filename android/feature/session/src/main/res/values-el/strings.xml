@@ -335,4 +335,8 @@
     <string name="session_media_loading_earlier">Φόρτωση…</string>
     <string name="session_media_earlier_failed">Αδυναμία φόρτωσης προηγούμενων μηνυμάτων. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.</string>
     <string name="session_media_earlier_nothing_new">Δεν υπάρχει κάτι νέο στα μηνύματα που μόλις φορτώθηκαν. Τα προηγούμενα μπορεί να έχουν περισσότερα.</string>
+    <string name="session_context_button_description">Context: %1$s</string>
+    <string name="session_context_unknown_description">Context usage unknown</string>
+    <string name="session_context_percent">%1$d%%</string>
+    <string name="session_context_unknown_value">–</string>
 </resources>

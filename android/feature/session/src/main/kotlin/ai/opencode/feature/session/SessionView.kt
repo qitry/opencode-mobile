@@ -45,11 +45,11 @@ import ai.opencode.feature.media.TranscriptMetrics
 import ai.opencode.feature.session.SessionFeature.Action
 import ai.opencode.feature.session.SessionFeature.State
 import ai.opencode.feature.session.header.HeaderBlurTunables
-import ai.opencode.feature.session.header.SessionHeaderBackdrop
 import ai.opencode.feature.session.header.SessionHeaderStyle
 import ai.opencode.feature.voice.FloatingCallCenter
 import ai.opencode.feature.voice.FloatingCallRestArea
 import ai.opencode.feature.voice.FloatingCallTunables
+import ai.opencode.feature.voice.LocalComposerBackdropHaze
 import ai.opencode.feature.voice.LocalDotScopeCovered
 import ai.opencode.feature.voice.VoiceStoreOf
 import ai.opencode.feature.voice.floatingCallComposer
@@ -75,7 +75,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -131,6 +130,8 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
@@ -172,6 +173,7 @@ fun SessionView(
     isInertPreview: Boolean = false,
 ) {
     val scrollEdgeBridge = rememberSaveable(saver = SessionScrollEdgeBridge.Saver) { SessionScrollEdgeBridge() }
+    val backdropHazeState = rememberHazeState()
     val backgroundWorkAnchor = rememberBackgroundWorkAnchor()
     val goalAnchor = rememberBackgroundWorkAnchor()
     val sideQuestionsAnchor = rememberBackgroundWorkAnchor()
@@ -203,7 +205,6 @@ fun SessionView(
         sizeCategory = density.fontScale.toString(),
         headerHeight = headerHeight,
     )
-    val resolvedHeader = remember(headerEnvironment) { HeaderBlurTunables.resolved(headerEnvironment) }
 
     if (!isInertPreview) {
         SessionLifecycle(store)
@@ -298,6 +299,7 @@ fun SessionView(
         // Covered (a pushed subagent, a browser page), every scope underneath stops drawing.
         LocalDotScopeCovered provides isCovered,
         LocalSessionAttachmentMenu provides attachmentMenu,
+        LocalComposerBackdropHaze provides backdropHazeState,
     ) {
         // The + menu draws above the background-work capsule (iOS: the menu's glass covers it).
         // iOS `ComposerWindowTouchObserver` on the window: the screen's latest touch-down, for the
@@ -382,7 +384,9 @@ fun SessionView(
                 },
             ) {
             Box(Modifier.fillMaxSize().background(colors.canvas)) {
-                ComposedAfterComposer {
+                ComposedAfterComposer(
+                    Modifier.hazeSource(backdropHazeState).background(colors.canvas),
+                ) {
                     // Read while measuring, after the header has laid out: the first frame rests the
                     // transcript under the header's real height, not the default's.
                     val measuredHeader = headerEnvironment.copy(headerHeight = headerHeight)
@@ -397,15 +401,6 @@ fun SessionView(
                         }
                     }
                 }
-                SessionHeaderBackdrop(
-                    backdrop = resolvedHeader.backdrop,
-                    appBlur = resolvedHeader.appBlur,
-                    header = resolvedHeader.header,
-                    safeTop = WindowInsets.statusBarsIgnoringVisibility.inContainer().asPaddingValues().calculateTopPadding(),
-                    scrolledUnderHeader = { scrollEdgeBridge.scrolledUnderHeader },
-                    transcriptPlaced = { scrollEdgeBridge.hasPlacedTranscript },
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
                 SessionBottomScrollEdge(
                     surfaceTopInWindow = { composerHost.surfaceTopInWindow },
                     modifier = Modifier.matchParentSize(),
@@ -424,6 +419,7 @@ fun SessionView(
                     onHeaderHeight = { headerHeight = it.roundToInt().toFloat() },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
+                        .background(colors.canvas)
                         .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                         .semantics {
                             isTraversalGroup = true
@@ -985,9 +981,12 @@ internal fun shareText(context: android.content.Context, text: String) {
  * stays the parent's child order.
  */
 @Composable
-private fun BoxScope.ComposedAfterComposer(content: @Composable BoxScope.() -> Unit) {
+private fun BoxScope.ComposedAfterComposer(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
     SubcomposeLayout(Modifier.matchParentSize()) { constraints ->
-        val placeables = subcompose(Unit) { Box(Modifier.fillMaxSize(), content = content) }.map { it.measure(constraints) }
+        val placeables = subcompose(Unit) { Box(Modifier.fillMaxSize().then(modifier), content = content) }.map { it.measure(constraints) }
         layout(constraints.maxWidth, constraints.maxHeight) { placeables.forEach { it.place(0, 0) } }
     }
 }

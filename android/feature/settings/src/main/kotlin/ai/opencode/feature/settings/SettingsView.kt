@@ -82,7 +82,7 @@ private sealed interface SettingsRoute {
 }
 
 /**
- * Settings' own stack, the root page (connection card; Appearance, Sessions, Models, Voice,
+ * Settings' own stack, the root page (connection card; Appearance, Sessions, Models,
  * Notifications; What’s New; Server Details; Experimental, Developer and the version line) and the
  * pages it pushes. Back on a pushed page goes back one level; at the root it closes Settings
  * ([SettingsFeature.SettingsDelegate.Close]).
@@ -247,7 +247,6 @@ fun SettingsPageScaffold(
 /** Settings' root page. */
 @Composable
 private fun SettingsRootPage(store: SettingsStore) {
-    val voiceModeEnabled by remember { shared(SharedKeys.voiceModeEnabled).flow }.collectAsState()
     val developerMode by remember { shared(SharedKeys.developerMode).flow }.collectAsState()
     val hideModels by remember { shared(ExperimentalFeature.hideModels.key).flow }.collectAsState()
     val notificationPermission by store.observe { it.notifications.permission }
@@ -267,7 +266,7 @@ private fun SettingsRootPage(store: SettingsStore) {
                     focusRequest = returnFocus.request(SettingsPage.Server),
                 )
             }
-            // Preferences: Appearance, Language, Sessions, Models, Voice and Notifications.
+            // Preferences: Appearance, Language, Sessions, Models and Notifications.
             settingsSection(key = "preferences") {
                 SettingsRow(stringResource(R.string.settings_appearance_title), "paintpalette.fill", SettingsTint.Purple, modifier = returnFocus.on(SettingsPage.Appearance)) {
                     push(SettingsPage.Appearance)
@@ -283,10 +282,6 @@ private fun SettingsRootPage(store: SettingsStore) {
                 if (ExperimentalFeature.hideModels.isActive(hideModels)) {
                     SettingsDivider(inset = true)
                     SettingsRow(stringResource(R.string.settings_models_title), "cpu", SettingsTint.Teal, modifier = returnFocus.on(SettingsPage.Models)) { push(SettingsPage.Models) }
-                }
-                SettingsDivider(inset = true)
-                SettingsRow(stringResource(R.string.settings_voice_title), "waveform", SettingsTint.Indigo, modifier = returnFocus.on(SettingsPage.Voice), badge = if (voiceModeEnabled) stringResource(R.string.settings_value_on) else null) {
-                    push(SettingsPage.Voice)
                 }
                 if (notificationPermission != null) {
                     SettingsDivider(inset = true)

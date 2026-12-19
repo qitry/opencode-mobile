@@ -2,8 +2,7 @@ package ai.opencode.feature.drawer.motion
 
 import ai.opencode.core.R as CoreR
 import ai.opencode.core.ui.OpenCodeSurfaces
-import androidx.compose.foundation.shape.RoundedCornerShape
-import ai.opencode.core.ui.OpenCodeRadius
+import ai.opencode.core.ui.OpenCodeShape
 import ai.opencode.core.dependencies.dependency
 import ai.opencode.core.haptics.Haptic
 import ai.opencode.core.haptics.HapticsClient
@@ -288,8 +287,7 @@ private fun SearchCapsule(
     val trailing by animateFloatAsState(trailingPadding.value, DrawerSearchPillDefaults.morph(isSearching), label = "search-trailing")
     val searchDescription = stringResource(R.string.drawer_search_description)
     Surface(
-        // The drawer's floating control, as its footer buttons: popover fill, hairline ring, soft shadow.
-        shape = RoundedCornerShape(OpenCodeRadius.panel),
+        shape = OpenCodeShape.capsule,
         color = OpenCodeSurfaces.color,
         border = OpenCodeSurfaces.border,
         shadowElevation = OpenCodeSurfaces.raisedShadow,
@@ -339,7 +337,7 @@ private fun SearchCapsule(
 private fun CancelButton(size: Dp, enabled: Boolean = true, onClick: () -> Unit) {
     val cancelDescription = stringResource(R.string.drawer_search_cancel_description)
     Surface(
-        shape = RoundedCornerShape(OpenCodeRadius.panel),
+        shape = OpenCodeShape.circle,
         color = OpenCodeSurfaces.color,
         border = OpenCodeSurfaces.border,
         shadowElevation = OpenCodeSurfaces.raisedShadow,

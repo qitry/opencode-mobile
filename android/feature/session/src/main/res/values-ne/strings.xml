@@ -335,4 +335,8 @@
     <string name="session_media_loading_earlier">लोड गर्दै…</string>
     <string name="session_media_earlier_failed">अघिल्ला सन्देशहरू लोड गर्न सकिएन। आफ्नो जडान जाँच गरेर फेरि प्रयास गर्नुहोस्।</string>
     <string name="session_media_earlier_nothing_new">भर्खरै लोड भएका सन्देशहरूमा यहाँ केही नयाँ छैन। अघिल्ला सन्देशहरूमा थप हुन सक्छ।</string>
+    <string name="session_context_button_description">Context: %1$s</string>
+    <string name="session_context_unknown_description">Context usage unknown</string>
+    <string name="session_context_percent">%1$d%%</string>
+    <string name="session_context_unknown_value">–</string>
 </resources>

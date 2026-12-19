@@ -11,7 +11,6 @@ import ai.opencode.core.sharing.shared
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.observe
 import ai.opencode.core.ui.AccessibilityFocusTarget
-import ai.opencode.core.ui.OpenCodeColors
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeIconButton
 import ai.opencode.core.ui.OpenCodeIconButtonStyle
@@ -27,15 +26,12 @@ import ai.opencode.feature.session.SessionFeature.Action
 import ai.opencode.feature.session.SessionFeature.State
 import ai.opencode.feature.session.header.BreathingTitleHold
 import ai.opencode.feature.session.header.HeaderBlurTunables
-import ai.opencode.feature.session.header.SessionContextGauge
-import ai.opencode.feature.session.header.SessionContextText
 import ai.opencode.server.model.OpenCodeExportFormat
 import ai.opencode.server.model.isUntitled
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
@@ -48,7 +44,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -86,7 +81,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
@@ -120,9 +115,6 @@ internal data class SessionHeaderModel(
     val sessionID: String?,
     val sessionTitle: String?,
     val familyRootID: String?,
-    val contextFraction: Double?,
-    val contextTokens: Int?,
-    val contextLimit: Int?,
     /** What Rename starts from: the server's title, or nothing while the session reads as its first prompt. */
     val renameTitle: String = "",
 ) {
@@ -152,9 +144,6 @@ internal data class SessionHeaderModel(
                 sessionID = state.session?.id,
                 sessionTitle = state.session?.title,
                 familyRootID = state.familyRootID,
-                contextFraction = state.contextFraction,
-                contextTokens = state.contextUsage?.tokens,
-                contextLimit = state.contextLimit,
                 renameTitle = state.session?.let { if (it.isUntitled) "" else it.title }.orEmpty(),
             )
         }
@@ -204,13 +193,12 @@ internal fun SessionHeaderControls(
     // A draft keeps the session menu's place, so the menu fading in as its session arrives moves nothing.
     val holdsSessionMenuSlot = onCatchUpOpen == null && model.isDraft
 
-    // A Material top app bar: start-aligned title, plain icon buttons, 64 dp tall.
+    // A Material top app bar: centered title, plain icon buttons, 64 dp tall.
     Row(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp)
-            // Measured with the card's top inset, so the scrolled bar and the transcript's top
-            // clear the whole header.
+            // Measured with the card's top inset, so the transcript's top clears the whole header.
             .onSizeChanged { onHeaderHeight(with(density) { it.height.toDp().value }) }
             .padding(top = if (onCatchUpOpen == null) 0.dp else CATCH_UP_COMPOSER_INSET.dp)
             .heightIn(min = TOP_APP_BAR_HEIGHT),
@@ -223,7 +211,7 @@ internal fun SessionHeaderControls(
         }
         Box(
             Modifier.weight(1f),
-            contentAlignment = Alignment.CenterStart,
+            contentAlignment = Alignment.Center,
         ) {
             HeaderTitle(store, model, listContext, onCatchUpOpen, reducedMotion)
         }
@@ -257,19 +245,15 @@ private fun BackControl(onBack: () -> Unit) {
         contentDescription = stringResource(CoreR.string.common_back),
         onClick = onBack,
         size = headerButtonSize,
-        style = OpenCodeIconButtonStyle.Standard,
+        style = OpenCodeIconButtonStyle.Circle,
         modifier = Modifier.testTag("subagent-back"),
     )
 }
 
 @Composable
 internal fun FloatingControl(symbol: SFSymbol, label: String, onClick: () -> Unit) {
-    OpenCodeIconButton(symbol = symbol, contentDescription = label, onClick = onClick, size = headerButtonSize, style = OpenCodeIconButtonStyle.Standard)
+    OpenCodeIconButton(symbol = symbol, contentDescription = label, onClick = onClick, size = headerButtonSize, style = OpenCodeIconButtonStyle.Circle)
 }
-
-/** Secondary under high contrast, else primary at 75 %. */
-internal fun headerProjectColor(colors: OpenCodeColors): Color =
-    if (colors.highContrast) colors.secondaryText else colors.text.copy(alpha = 0.75f)
 
 /**
  * The header's one title capsule. A draft and the session it becomes share it, so creating the
@@ -285,9 +269,7 @@ private fun HeaderTitle(
     reducedMotion: Boolean,
 ) {
     val latestTitle = model.titleText ?: return
-    // The capsule's second line: the project, which a draft knows before the session list does.
     val project = listContext.project?.name ?: model.draftProjectName
-    val projectColor = headerProjectColor(OpenCodeTheme.colors)
     val fontScale = LocalDensity.current.fontScale
     // TalkBack goes back to the title once Session Info, opened from it, closes, as VoiceOver
     // returns to the button that presented the sheet; with the keyboard up it landed on the
@@ -348,7 +330,7 @@ private fun HeaderTitle(
                     .then(if (!reducedMotion && animates) Modifier.animateContentSize(Motion.layout.animation(reduceMotion = false)) else Modifier)
                     .heightIn(min = headerButtonSize)
                     .padding(horizontal = 8.dp, vertical = if (isAccessibilityFontScale(fontScale)) 8.dp else 3.dp),
-                horizontalAlignment = Alignment.Start,
+                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -357,36 +339,11 @@ private fun HeaderTitle(
                         isSyncing = model.isSyncing,
                         isLastKnown = model.isLastKnown,
                         animates = animates,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (onCatchUpOpen != null) {
                         OpenCodeIcon(SFSymbol.ChevronRight, contentDescription = null, size = 12.dp, tint = OpenCodeTheme.colors.tertiaryText)
-                    }
-                }
-                AnimatedVisibility(
-                    visible = subtitle != null,
-                    enter = fadeIn(Motion.layout.animation(reduceMotion = reducedMotion)),
-                    exit = fadeOut(Motion.layout.animation(reduceMotion = reducedMotion)),
-                ) {
-                    val shown = subtitle ?: ""
-                    if (model.autoRenameFailed) {
-                        Text(
-                            shown,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = projectColor,
-                            maxLines = 1,
-                        )
-                    } else {
-                        ProjectHeaderSubtitle(shown, animates = animates) {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = projectColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
                 }
             }
@@ -394,11 +351,10 @@ private fun HeaderTitle(
     }
 }
 
-/** Session actions; the rim doubles as the context gauge. */
+/** Session actions. */
 @Composable
 private fun SessionMenuButton(store: StoreOf<State, Action>, model: SessionHeaderModel, listContext: SessionListContext) {
     var expanded by remember { mutableStateOf(false) }
-    val value = model.contextTokens?.let { SessionContextText.accessibilityValue(it, model.contextLimit) } ?: ""
     var anchorBottom by remember { mutableIntStateOf(0) }
     val view = LocalView.current
     // TalkBack goes back to More once Session Info, opened from the menu, closes (as VoiceOver
@@ -426,19 +382,11 @@ private fun SessionMenuButton(store: StoreOf<State, Action>, model: SessionHeade
             contentDescription = stringResource(R.string.session_menu_more_description),
             onClick = { expanded = true },
             size = headerButtonSize,
-            style = OpenCodeIconButtonStyle.Standard,
+            style = OpenCodeIconButtonStyle.Circle,
             modifier = Modifier
                 .testTag("session-menu")
-                .accessibilityFocusTarget(more)
-                .semantics { if (value.isNotEmpty()) stateDescription = value },
+                .accessibilityFocusTarget(more),
         )
-        val fraction = model.contextFraction
-        AnimatedVisibility(visible = fraction != null, modifier = Modifier.matchParentSize(), enter = fadeIn(), exit = fadeOut()) {
-            SessionContextGauge(
-                fraction = fraction ?: 0.0,
-                modifier = Modifier.fillMaxSize().padding(6.dp),
-            )
-        }
         SessionMenu(
             expanded = expanded,
             anchorBottom = { anchorBottom },

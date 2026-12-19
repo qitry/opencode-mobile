@@ -335,4 +335,8 @@
     <string name="session_media_loading_earlier">Po ngarkohet…</string>
     <string name="session_media_earlier_failed">Mesazhet e mëparshme nuk u ngarkuan dot. Kontrollo lidhjen dhe provo sërish.</string>
     <string name="session_media_earlier_nothing_new">Asgjë e re te mesazhet që sapo u ngarkuan. Të mëparshmet mund të kenë më shumë.</string>
+    <string name="session_context_button_description">Context: %1$s</string>
+    <string name="session_context_unknown_description">Context usage unknown</string>
+    <string name="session_context_percent">%1$d%%</string>
+    <string name="session_context_unknown_value">–</string>
 </resources>

@@ -335,4 +335,8 @@
     <string name="session_media_loading_earlier">Laden…</string>
     <string name="session_media_earlier_failed">Eerdere uitvoer laden mislukt. Controleer je verbinding en probeer het opnieuw.</string>
     <string name="session_media_earlier_nothing_new">Niets nieuws in de zojuist geladen uitvoer. Eerdere uitvoer bevat mogelijk meer.</string>
+    <string name="session_context_button_description">Context: %1$s</string>
+    <string name="session_context_unknown_description">Context usage unknown</string>
+    <string name="session_context_percent">%1$d%%</string>
+    <string name="session_context_unknown_value">–</string>
 </resources>

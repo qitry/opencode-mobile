@@ -57,7 +57,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
@@ -121,8 +121,7 @@ enum class ComposerTextStyle(val rawValue: String) {
  */
 object ComposerTunables {
     const val barHeight = 56f
-    /** The desktop dock's 12. */
-    const val cornerRadius = 12f
+    const val cornerRadius = 26f
     val textStyle = ComposerTextStyle.body
 
     const val horizontalMargin = 20f
@@ -152,7 +151,6 @@ object ComposerTunables {
     const val plusInkOffset = 0f
     /** A composer pill's glyph frame starts this far in. */
     const val pillGlyphLeading = 8f
-    const val micInkRise = 1f
     /** Between a pill's glyph and its label. */
     const val pillGlyphGap = 5f
     /** The queued pill's speech bubble drops so its optical centre sits on the end-cap's. */
@@ -166,9 +164,6 @@ object ComposerTunables {
     const val leadingSpacing = 9f
     const val swipeUpDistance = 18f
     const val swipeUpVelocity = 260f
-
-    /** The composer's mic glyph; the Call Tray's Mute wears the same one. */
-    const val micSymbol = "mic"
 }
 
 // region ComposerLayout
@@ -442,82 +437,41 @@ object ComposerFoldFrames {
 sealed interface ComposerTrailingControl {
     data class Send(val enabled: Boolean) : ComposerTrailingControl
     data object Stop : ComposerTrailingControl
-    data object Mic : ComposerTrailingControl
-    /** Starts a voice call; holds Send's place while the field is empty. */
-    data object Call : ComposerTrailingControl
 
     val symbolName: String
         get() = when (this) {
             is Send -> "arrow.up"
             Stop -> "stop.fill"
-            Mic -> "mic"
-            Call -> "phone.fill"
         }
 
     val accessibilityLabel: String
         get() = when (this) {
             is Send -> localized(R.string.session_send_message_description)
             Stop -> localized(R.string.session_stop_description)
-            Mic -> localized(R.string.session_dictate_message_description)
-            Call -> localized(R.string.session_start_voice_call_description)
         }
 
     @Composable
     fun foreground(): Color = when (this) {
-        Mic -> OpenCodeTheme.colors.secondaryText
         is Send -> if (enabled) OpenCodeTheme.colors.sendButtonForeground else OpenCodeTheme.colors.secondaryText
-        Stop, Call -> OpenCodeTheme.colors.canvas
+        Stop -> OpenCodeTheme.colors.canvas
     }
 
     @Composable
     fun background(): Color = when (this) {
         is Send -> if (enabled) OpenCodeTheme.colors.sendButtonBackground else Color.Transparent
-        Stop, Call -> OpenCodeTheme.colors.text
-        Mic -> Color.Transparent
+        Stop -> OpenCodeTheme.colors.text
     }
 }
 
-/** The trailing control and where dictation sits beside it. */
-data class ComposerControls(
-    val trailing: ComposerTrailingControl,
-    val secondaryMic: MicPlacement,
-    val dictation: DictationControls?,
-) {
-    enum class MicPlacement { none, leading, trailing }
-    data class DictationControls(val isFinishing: Boolean)
-
+data class ComposerControls(val trailing: ComposerTrailingControl) {
     companion object {
-        fun make(
-            isDictating: Boolean,
-            isFinishing: Boolean,
-            isRunning: Boolean,
-            canSend: Boolean,
-            expanded: Boolean,
-            canCall: Boolean = false,
-            /** New Plus Menu: an empty composer keeps a dimmed Send in its place instead of the mic. */
-            keepsSendVisible: Boolean = false,
-            /** New Plus Menu: a call owns the audio, so the tray has the call controls. */
-            isInCall: Boolean = false,
-        ): ComposerControls {
-            val dictation = if (isDictating || isFinishing) DictationControls(isFinishing) else null
-            // Empty and idle: the call button holds Send's place and dictation sits beside it.
-            // During a run Stop takes the place and the call waits.
+        fun make(isRunning: Boolean, canSend: Boolean): ComposerControls {
             val trailing: ComposerTrailingControl = when {
                 canSend -> ComposerTrailingControl.Send(enabled = true)
                 isRunning -> ComposerTrailingControl.Stop
-                // The tray owns call controls. Keep the composer's Send slot available for typing
-                // instead of choosing a Call button the tray then hides.
-                isInCall && dictation == null -> ComposerTrailingControl.Send(enabled = false)
-                canCall && dictation == null -> ComposerTrailingControl.Call
-                keepsSendVisible && dictation == null -> ComposerTrailingControl.Send(enabled = false)
-                else -> ComposerTrailingControl.Mic
+                else -> ComposerTrailingControl.Send(enabled = false)
             }
-            val secondaryMic = when {
-                dictation != null || trailing == ComposerTrailingControl.Mic -> MicPlacement.none
-                expanded -> MicPlacement.leading
-                else -> MicPlacement.trailing
-            }
-            return ComposerControls(trailing, secondaryMic, dictation)
+            return ComposerControls(trailing)
         }
     }
 }
@@ -601,8 +555,7 @@ fun ComposerControlLabel(
         modifier
             .offset(x = visualOffsetX.dp)
             .size(diameter.dp)
-            // The desktop's submit button: a rounded square, not a circle.
-            .clip(RoundedCornerShape(8.dp))
+            .clip(CircleShape)
             .background(background),
         contentAlignment = Alignment.Center,
     ) {
@@ -654,7 +607,7 @@ internal fun AnimatedContentTransitionScope<ControlGlyph>.controlGlyphSwap(reduc
 }
 
 /**
- * The trailing slot's face. Send, Stop and Call share one size, and a change of control blends
+ * The trailing slot's face. Send and Stop share one size, and a change of control blends
  * the colours, swaps the glyph and gives the face a small press, so the slot reads as one button.
  */
 @Composable
@@ -665,8 +618,6 @@ fun ComposerTrailingLabel(
     modifier: Modifier = Modifier,
 ) {
     val reduceMotion = rememberReduceMotion()
-    val colors = OpenCodeTheme.colors
-    val isMic = control == ComposerTrailingControl.Mic
     val dimmedSend = control == ComposerTrailingControl.Send(enabled = false)
     val blend = Motion.swap.animation<Color>(MotionPhase.Enter, reduceMotion)
     val foreground by animateColorAsState(control.foreground(), blend, label = "trailingForeground")
@@ -674,11 +625,6 @@ fun ComposerTrailingLabel(
         if (dimmedSend) OpenCodeSurfaces.neutralFill else control.background(),
         blend,
         label = "trailingBackground",
-    )
-    val diameter by animateFloatAsState(
-        if (isMic) ComposerTunables.buttonDiameter else ComposerTunables.faceDiameter,
-        Motion.layout.animation(MotionPhase.Enter, reduceMotion),
-        label = "trailingDiameter",
     )
     val press = remember { Animatable(1f) }
     val symbol = control.symbolName
@@ -699,15 +645,9 @@ fun ComposerTrailingLabel(
             scaleX = press.value
             scaleY = press.value
         },
-        glyphSize = when (control) {
-            ComposerTrailingControl.Stop -> 24.dp
-            ComposerTrailingControl.Mic -> 22.dp
-            else -> 20.dp
-        },
+        glyphSize = if (control == ComposerTrailingControl.Stop) 24.dp else 20.dp,
         visualOffsetX = visualOffsetX,
-        // The mic's stand and base weigh its mass low: lifted, its optical centre sits on the end-cap's centre.
-        glyphRise = if (isMic) ComposerTunables.micInkRise else 0f,
-        faceDiameter = diameter,
+        faceDiameter = ComposerTunables.faceDiameter,
     )
 }
 

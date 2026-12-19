@@ -15,6 +15,9 @@ dependencies {
     implementation(libs.media3.exoplayer)
     // System back (and predictive back) steps the floating call's card and sheet down.
     implementation(libs.androidx.activity.compose)
+    // Backdrop blur behind the floating composer.
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
     // The real VoiceHapticEngine (Vibrator, ProcessLifecycleOwner) in the ported teardown test.
     testImplementation(libs.robolectric)
 }

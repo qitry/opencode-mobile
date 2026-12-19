@@ -2,7 +2,6 @@ package ai.opencode.feature.drawer.style
 
 import ai.opencode.core.tuning.Tunable
 import ai.opencode.core.tuning.TuningStore
-import ai.opencode.core.ui.AppTheme
 import ai.opencode.core.ui.OpenCodeColors
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeIconSize
@@ -211,8 +210,8 @@ object DrawerTunables {
     }
 
     // Spacing. The leading edge is derived (`rowEdge + textInset`).
-    /** Row height: Android's 48 dp minimum touch target; rows touch, so the row is the target. */
-    val rowHeight: Dp = 48.dp
+    /** Row height. */
+    val rowHeight: Dp = 44.dp
     /** Gap between rows. */
     val rowGap: Dp = 0.dp
     /** Highlight from the sides. */
@@ -222,15 +221,15 @@ object DrawerTunables {
     /** Status inside the highlight. */
     val trailingInset: Dp = 12.dp
     /** Highlight corner radius. */
-    val rowCornerRadius: Dp = 6.dp
+    val rowCornerRadius: Dp = 10.dp
     /** Row text. */
     val rowFont: DrawerTextStyle = DrawerTextStyle.Subheadline
     /** Room above a header. */
-    val sectionAbove: Dp = 18.dp
+    val sectionAbove: Dp = 12.dp
     /** Header height. */
-    val sectionHeight: Dp = 34.dp
+    val sectionHeight: Dp = 30.dp
     /** Room below a header. */
-    val sectionBelow: Dp = 4.dp
+    val sectionBelow: Dp = 2.dp
     /** Header text. */
     val sectionFont: DrawerTextStyle = DrawerTextStyle.Headline
     /** Header tone. */
@@ -242,15 +241,15 @@ object DrawerTunables {
     /** Catch Up count. */
     val countFont: DrawerTextStyle = DrawerTextStyle.Subheadline
     /** Room above Catch Up. */
-    val shortcutsTop: Dp = 4.dp
+    val shortcutsTop: Dp = 2.dp
     /** Catch Up to What’s New. */
     val shortcutsGap: Dp = 0.dp
     /** Room below the shortcuts. */
     val shortcutsBelow: Dp = 0.dp
     /** Title band below. */
-    val headerBottom: Dp = 4.dp
+    val headerBottom: Dp = 2.dp
     /** Title to search. */
-    val searchGap: Dp = 12.dp
+    val searchGap: Dp = 10.dp
     /** Title text. */
     val titleFont: DrawerTextStyle = DrawerTextStyle.Title
     /** New Session button height. */
@@ -275,7 +274,7 @@ object DrawerTunables {
     /** Pinned and Recents. */
     val sectionBreak: DrawerSectionBreak = DrawerSectionBreak.Header
     /** Gap between sections. */
-    val sectionGap: Dp = 16.dp
+    val sectionGap: Dp = 12.dp
     /** Unread and waiting tone. */
     val unreadTone: DrawerTone = DrawerTone.Primary
     /** Read weight. */
@@ -346,7 +345,7 @@ object DrawerTunables {
     /** Wash stop (× title). */
     const val washStop: Float = 0.84f
     /** Room under the title. */
-    val topGap: Dp = 4.dp
+    val topGap: Dp = 2.dp
     /** Room above the controls. */
     val bottomGap: Dp = 12.dp
     /** Bottom edge. */
@@ -585,9 +584,6 @@ private fun EmptyPinHeader(progress: Float, headerHeight: Dp) {
 /** Where shortcut symbols stop growing. */
 internal const val XXXL_FONT_SCALE = 23f / 17f
 
-/**
- * The drawer's canvas: the desktop sidebar's `--v2-background-bg-deep`, a step off the session's
- * canvas. The System theme keeps the plain canvas (its dynamic colours have no such step).
- */
+/** The drawer's canvas: the theme's plain canvas. */
 val OpenCodeColors.drawerCanvas: Color
-    get() = if (theme == AppTheme.System) canvas else variant.canvasWeak.color
+    get() = canvas

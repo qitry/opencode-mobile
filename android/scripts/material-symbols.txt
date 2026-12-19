@@ -1,5 +1,7 @@
-# Material Symbols (Rounded) shipped as vector drawables in core/src/main/res/drawable.
+# Material Symbols (Rounded) names and flags behind the ms_* drawables in core/src/main/res/drawable.
 # Format: <material symbol name> [fill] [mirror]   (see scripts/fetch-material-symbols.py)
+# Most drawables are replaced with MingCute icons from scripts/mingcute-icons.txt by
+# scripts/fetch-mingcute-icons.py; this list still drives names, flags and Material fallbacks.
 # Trailing comment: the iOS SF Symbols that map to it (SFSymbol.kt).
 
 account_circle                      # person.crop.circle

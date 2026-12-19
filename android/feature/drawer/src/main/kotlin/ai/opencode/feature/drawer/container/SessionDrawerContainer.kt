@@ -680,5 +680,5 @@ private const val MODAL_SCRIM_ALPHA = 0.32f
 /** How long after the container first composes the hidden drawer is built (ms). */
 private const val DRAWER_PREWARM_DELAY_MS = 1500L
 
-/** Material's modal drawer: its trailing corners round (the large shape, 16 dp). */
-private val ModalDrawerShape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
+/** The modal drawer's trailing corners. */
+private val ModalDrawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)

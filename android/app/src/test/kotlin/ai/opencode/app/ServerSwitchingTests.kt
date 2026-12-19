@@ -178,7 +178,7 @@ class ServerSwitchingTests {
 
     @Test
     fun cancellingAFailedNewServerKeepsTheServerInUse() = runTest {
-        val laptop = OpenCodeServer(url = "http://192.168.1.20:4096", username = "opencode", password = "a")
+        val laptop = OpenCodeServer(url = "http://192.168.1.20:4096", username = "opencode", password = "a", name = "Laptop")
         save(laptop)
         saveAll(listOf(laptop))
         val state = connected(laptop).copy(isEditingServer = true, serverURL = "http://10.0.0.9:9", password = "")

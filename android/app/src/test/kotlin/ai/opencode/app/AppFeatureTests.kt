@@ -402,7 +402,10 @@ class AppFeatureTests {
 
     @Test
     fun reportsConnectionFailure() = runTest {
-        val store = store(shared.appState(), OpenCodeClient.testValue.copy(health = { throw OpenCodeClientError("Offline") }))
+        val store = store(
+            shared.appState().copy(serverName = "Fixture"),
+            OpenCodeClient.testValue.copy(health = { throw OpenCodeClientError("Offline") }),
+        )
 
         store.send(AppFeature.Action.ConnectButtonTapped) {
             it.copy(

@@ -140,3 +140,7 @@ queries encoded `/` as `%2F`; transport failures recorded no failure phase
 (`DiagnosticsNetworkPhases`, found by the core `DiagnosticsRecorderTests`).
 
 Total: 321 `:server` tests (`./gradlew :server:testDebugUnitTest`; 2 skipped: opt-in live checks), all passing.
+
+## Android divergence (round 3 server naming)
+
+- `OpenCodeServer.friendlyName(among)` / `displayName` / `defaultName` never derive a default name from URL, host, tailnet, Bonjour or reverse DNS; unnamed servers use `randomServerName` (CamelCase adjective+noun, unique among saved servers). Saved/manual/paired servers persist a generated name; `friendlyServerName(address)` remains available as a standalone helper but is not used for server defaults.

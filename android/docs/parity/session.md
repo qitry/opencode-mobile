@@ -190,3 +190,9 @@ call `skipReceivedActions()`/`settle()` before moving a clock or opening a gate 
 - Context: composer `ContextUsageButton` is a 32 dp ring (48 dp target, 9 sp tnum) opening a 260 dp popup with a segmented token breakdown (input/cache read/cache write/output/reasoning/free) and a thinking-level drag slider (snap stops, TalkBack progress). Thinking level is chosen only here; `OnePickerChip`/`OnePickerListView` no longer show level words, sliders or row level menus, and the model panel is 390 dp compact with 44 dp rows and 2 recents. Agent and model chips have subtle rounded neutral backgrounds.
 - Menus: session, export, attachment, draft project, server pill and session sheet menus use compact `OpenCodeMenuItem` rows (40 dp, 12 dp horizontal padding, 18 dp icons, 10 dp gap, 4 dp container padding).
 - Pairing: server links without a name get a random CamelCase friendly name (`OpenCodeServerName.kt`), unique among saved servers.
+
+## Android divergence (round 3 visual/behavior refactor)
+
+- Header: `SessionHeaderBackdrop` is pure Haze progressive blur with no colour scrim (full through the status bar, fading to none at the band bottom); only high contrast falls back to opaque canvas. Header buttons (drawer, menu, back, floating controls) are 48 dp glass circles using `openCodeGlassBlur`.
+- Menus: session ⋮ (including export and delete), attachment, folder ancestors and server-pill menus use the in-window `OpenCodeGlassMenu` (Haze-blurred background, anchored glass card, iOS spring).
+- Session Info sheet uses glass blur and its context row opens a 58%-height glass `SessionContextDetailSheet` reusing `ContextBreakdown`; dismissing returns to Session Info.

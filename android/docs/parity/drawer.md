@@ -166,3 +166,10 @@ Total: 554 drawer tests (Gradle), all passing.
 
 - Drawer tunables tightened (`rowHeight` 40, `cornerRadius` 10, smaller section gaps).
 - Pinned Usage Insights row at the drawer top opens a full drawer page (`HomeViewState.showsUsageInsights`, predictive back) with the self-contained `UsageInsightsFeature`: paginates all root and archived sessions (100 per page, max 100 pages; archived limit 100), exports each session JSON (concurrency 5) with transcript fallback, caches per session `updatedAt` in `usage-insights-cache.json`, and aggregates totals, cost, models, 14-day trend and recent sessions.
+
+## Android divergence (round 3 visual/behavior refactor)
+
+- Drawer rows tightened further (`rowHeight` 36 dp, no row top/bottom padding, section gaps 4 dp); search and Settings buttons lose their circular/capsule backgrounds (48 dp icon targets). Drawer panel and session card use `OpenCodeGlassBlurHost` so the panel gets real Haze blur of the content behind it.
+- Pinned Usage Insights and Server Info entries are enlarged 52 dp cards side by side; both open full-screen pages above Home/Settings/drawer with predictive back. Settings root also lists both entries.
+- Usage Insights estimates costs from models.dev (`api.json`, cached 24 h in `models-dev-pricing.json`) when the server gives no cost: input/output/reasoning/cache read/cache write per 1M tokens, with estimated/unpriced badges and unknown-model notes; actual server cost always wins.
+- Server Info page reuses `ServerDetailsFeature` for connection info, version, MCP connect/disconnect/sign-in, accounts and skills.

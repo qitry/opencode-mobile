@@ -420,3 +420,9 @@ and `ellipsis` (every overflow menu) is the vertical `more_vert`, as on other An
 | `xmark` | `close` | `ms_close` | `SFSymbol.Xmark` | AttachmentCameraView, BrowserView, DrawerSearchPill, OnboardingPlaygroundControls, RequestDockView, RequestReviewView, ServerTitleView, ShareView, ShellOutputView, SinceYouLeft, TranscriptImageViewer, TuningPanelView, VoiceView |
 | `xmark.circle` | `cancel` | `ms_cancel` | `SFSymbol.XmarkCircle` | LinkPreviewViews, TuningPanelView |
 | `xmark.circle.fill` | `cancel` (fill) | `ms_cancel_fill` | `SFSymbol.XmarkCircleFill` | ModelListContent, SessionView+Attachments, SharedLocation, ShellOutputView, TranscriptEntryView |
+
+## Android divergence (round 3 glass system)
+
+- `OpenCodeGlassBackdrop` wraps the app root once: marks app content as a Haze source, provides the in-window `OpenCodeGlassMenu` overlay host (blurred backdrop, anchored glass card, iOS spring, Back/outside dismiss) and the root blur state.
+- `Modifier.openCodeGlassBlur` / `openCodeGlassSurface` / `OpenCodeGlassCard` draw Haze blur + tint + optional hairline; `OpenCodeGlassBlurHost(background, overlay)` creates a sibling local Haze source so in-content overlays (drawer panel, in-window sheets) get real blur instead of tint-only. High contrast falls back to opaque canvas.
+- `OpenCodeMenuItem` is iOS-styled (44 dp rows, 14 dp horizontal padding, 20 dp icon, 12 dp gap, optional subtitle/destructive, rounded press highlight); `OpenCodeMenuDivider` is inset. `OpenCodeButtonMenu` now delegates to the glass menu host.

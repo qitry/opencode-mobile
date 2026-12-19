@@ -303,3 +303,9 @@ left to that module's port ("skipped"); "dropped" tests can't exist on Android.
 Production bugs the ported tests found: none (every ported test passed against the existing port).
 
 Total: 101 settings tests, all passing. Robolectric (test-only, `isIncludeAndroidResources`) runs only `WhatsNewDotSymbolTests`.
+
+## Android divergence (round 3 visual/behavior refactor)
+
+- Every Settings dropdown (choice rows, provider account menu, server actions, What's New drawer switch) uses the in-window iOS `OpenCodeGlassMenu`; no Material `DropdownMenu` remains under `feature/settings`.
+- Settings root accepts optional callbacks/titles for "Usage Insights" and "Server Info" and shows them in an Insights section; both open the full-screen pages owned by Home.
+- Server card names never derive from URL/reverse DNS: unnamed servers fall back to a stable CamelCase random name (persisted by app migration/manual add/pairing).

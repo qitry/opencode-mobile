@@ -166,3 +166,9 @@ German stamps writing “08:24” for iOS's “8:24” (`followsTheLocale`).
 - Reply footer: `ReplyEnd` aggregates `AssistantMarkdown.usage` (`outputTokens`/`durationMillis`) across the turn; `ReplyActions` shows output tok/s (one decimal, tnum) right of Copy with an accessibility description.
 - Thoughts: reasoning is a separate `TranscriptEntry.ThoughtGroup` rendered as `ThoughtCard`s (default expanded, 220 dp capped vertical scroll, Show Full Thought/Show Less, header collapse/expand) instead of being merged into tool rows.
 - Markdown/streaming: per-word reveal stagger with a 6 dp rise, streaming tail caret and code highlight, code-block language labels, task list and `+` bullets, blockquote band, table right-aligned tnum, underlined links, and 360 dp max image height.
+
+## Android divergence (round 3 visual/behavior refactor)
+
+- Every tool call, subagent, question and thought header has an optical-proportion icon (`TranscriptGlyph`: font size × 1.1, sp-aware, 0.5 dp offset) mapped by tool type with an existing-symbol fallback.
+- Thoughts stream expanded; when a thought completes it auto-collapses unless the reader manually toggled it (manual choice persists). Completed history thoughts start collapsed.
+- A lone tool call or lone completed subagent renders directly without a collapsible group header (`InlineToolRow.directRows`); multiple tools/subagents still group.

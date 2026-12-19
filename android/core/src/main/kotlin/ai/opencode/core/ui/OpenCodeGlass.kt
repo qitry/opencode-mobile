@@ -93,7 +93,7 @@ private class GlassMenuEntry(
     var onDismiss by mutableStateOf(initialDismiss)
     var content: @Composable ColumnScope.() -> Unit by mutableStateOf(initialContent)
     var initialScroll by mutableStateOf<((Int) -> Int)?>(null)
-    var contentModifier by mutableStateOf(Modifier)
+    var contentModifier by mutableStateOf<Modifier>(Modifier)
 }
 
 @Stable
@@ -318,7 +318,7 @@ private fun GlassOverlayHost(backdrop: GlassBackdrop, modifier: Modifier = Modif
     }
     Box(modifier.fillMaxSize().onGloballyPositioned { hostOrigin = it.positionInRoot() }) {
         if (slots.isNotEmpty()) {
-            val dismiss = { activeMenus.lastOrNull()?.onDismiss?.invoke() }
+            val dismiss: () -> Unit = { activeMenus.lastOrNull()?.onDismiss?.invoke() }
             FullScreenGlassLayer(
                 hazeState = backdrop.hazeState,
                 visible = activeMenus.isNotEmpty(),
@@ -398,21 +398,21 @@ private fun GlassMenuSlot(
 ) {
     val colors = OpenCodeTheme.colors
     val scroll = remember(entry) { ScrollState(0) }
-    val alpha = remember(entry) { Animatable(0f) }
-    val scale = remember(entry) { Animatable(if (reduceMotion) 1f else 0.92f) }
+    val alphaAnim = remember(entry) { Animatable(0f) }
+    val scaleAnim = remember(entry) { Animatable(if (reduceMotion) 1f else 0.92f) }
     val origin = remember(entry) { TransformOriginHolder() }
     val enterSpec: FiniteAnimationSpec<Float> = MotionRole.PanelOpen.animation<Float>(MotionPhase.Enter, reduceMotion)
     val exitSpec: FiniteAnimationSpec<Float> = MotionRole.PanelClose.animation<Float>(MotionPhase.Exit, reduceMotion)
     LaunchedEffect(entry, active, reduceMotion) {
         if (active) {
             coroutineScope {
-                launch { alpha.animateTo(1f, enterSpec) }
-                launch { scale.animateTo(1f, enterSpec) }
+                launch { alphaAnim.animateTo(1f, enterSpec) }
+                launch { scaleAnim.animateTo(1f, enterSpec) }
             }
         } else {
             coroutineScope {
-                launch { alpha.animateTo(0f, exitSpec) }
-                launch { scale.animateTo(if (reduceMotion) 1f else 0.92f, exitSpec) }
+                launch { alphaAnim.animateTo(0f, exitSpec) }
+                launch { scaleAnim.animateTo(if (reduceMotion) 1f else 0.92f, exitSpec) }
             }
             onExited()
         }
@@ -455,9 +455,9 @@ private fun GlassMenuSlot(
                 opaque = colors.highContrast,
                 modifier = Modifier.graphicsLayer {
                     transformOrigin = origin.value
-                    scaleX = scale.value
-                    scaleY = scale.value
-                    alpha = alpha.value
+                    scaleX = scaleAnim.value
+                    scaleY = scaleAnim.value
+                    this.alpha = alphaAnim.value
                 },
             )
         }.first().measure(
@@ -475,8 +475,8 @@ private fun GlassMenuSlot(
         val desiredX = if (layoutDirection == LayoutDirection.Ltr) anchorLeft else anchorRight - width
         val x = desiredX.roundToInt().coerceIn(minX, maxX)
         origin.value = TransformOrigin(
-            x = if (layoutDirection == LayoutDirection.Ltr) 0f else 1f,
-            y = if (above) 1f else 0f,
+            pivotFractionX = if (layoutDirection == LayoutDirection.Ltr) 0f else 1f,
+            pivotFractionY = if (above) 1f else 0f,
         )
         layout(hostWidth, hostHeight) { placeable.place(x, y) }
     }
@@ -505,6 +505,7 @@ private fun GlassMenuCard(
             .width(IntrinsicSize.Max)
             .padding(vertical = OpenCodeMenuDefaults.containerPadding)
             .verticalScroll(scroll),
-        content = { entry.content() },
-    )
+    ) {
+        entry.content.invoke(this)
+    }
 }

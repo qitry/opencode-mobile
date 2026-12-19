@@ -179,3 +179,9 @@ iOS's last resort); a stopped recording's mic was stopped twice when a newer pre
 
 - Model picker: thinking-level UI removed from the chip and rows (handled by the session's context button popup); `OnePickerTunables` uses `COMPACT_HEIGHT` 390, `ROW_HEIGHT` 44 and `RECENTS` 2; chip background is a subtle neutral rounded fill.
 - Agent picker: chip background rounded neutral; menu rows use compact `OpenCodeMenuItem`.
+
+## Android divergence (round 3 visual/behavior refactor)
+
+- Leading controls: `+`, Agent and Model are 2 dp apart visually (48 dp targets kept); chip padding 6 dp, gap 4 dp. Agent chip/menu rows show an agent icon plus chevron/checkmark.
+- Context button opens on press-down and renders a glass menu card with the shared `ContextBreakdown`; the thinking-level slider uses a gradient track, glowing orb thumb, level labels, drag bubble and spring snap.
+- Model picker is an anchored 320 dp glass menu with search, favorites, recents and provider groups (44 dp rows); thinking level is no longer shown there. The legacy morph controller remains only for unowned sheet/header callers.

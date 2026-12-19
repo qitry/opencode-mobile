@@ -275,6 +275,12 @@ class SessionSheetTests {
                 OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a1-text-0", text = "First reply", usage = OpenCodeMessageUsage(250)),
                 OpenCodeTranscriptItem.Compaction(id = "msg_c_done", info = completedCompaction),
             )
+            val streamedItems = listOf(
+                OpenCodeTranscriptItem.UserText(id = "msg_u1", text = "Hello"),
+                OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a1-text-0", text = "First reply", usage = OpenCodeMessageUsage(250)),
+                OpenCodeTranscriptItem.Compaction(id = "msg_c_done", info = completedCompaction),
+                OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a2-text-0", text = "After compaction"),
+            )
             val settledItems = listOf(
                 OpenCodeTranscriptItem.UserText(id = "msg_u1", text = "Hello"),
                 OpenCodeTranscriptItem.AssistantMarkdown(id = "msg_a1-text-0", text = "First reply", usage = OpenCodeMessageUsage(250)),
@@ -346,7 +352,7 @@ class SessionSheetTests {
                     projectedMessageIDs = setOf("msg_a2"),
                     lastProjectedMessageID = "msg_a2",
                     contextNeedsRead = true,
-                    items = settledItems,
+                    items = streamedItems,
                 )
             }
             store.receive(Action.RefreshRequested(RefreshReason.Settlement(messageID = "msg_a2"))) {

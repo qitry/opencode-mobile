@@ -18,6 +18,7 @@ import ai.opencode.server.model.OpenCodeContextReading
 import ai.opencode.server.model.OpenCodeContextUsage
 import ai.opencode.server.model.OpenCodeImageAttachment
 import ai.opencode.server.model.OpenCodeMediaReference
+import ai.opencode.server.model.OpenCodeMessageUsage
 import ai.opencode.server.model.OpenCodeJSONValue
 import ai.opencode.server.model.OpenCodeModelRef
 import ai.opencode.server.model.OpenCodePromptPresentation

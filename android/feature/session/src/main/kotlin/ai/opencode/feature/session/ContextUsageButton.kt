@@ -460,7 +460,7 @@ private fun ThinkingLevelSection(
             val thumbPosition = (if (dragging) dragPosition else position.value).coerceIn(0f, (count - 1).toFloat())
             val fraction = if (count > 1) thumbPosition / (count - 1) else 0f
             val thumbX = nodeStart + (nodeEnd - nodeStart) * fraction
-            val trackColor = colors.text.copy(alpha = if (colors.highContrast) 0.32f else if (colors.isDark) 0.18f else 0.10f)
+            val trackColor = colors.text.copy(alpha = if (colors.highContrast) 0.40f else if (colors.isDark) 0.24f else 0.16f)
             val capsule = Path().apply {
                 addRoundRect(RoundRect(left = 0f, top = cy - radius, right = width, bottom = cy + radius, cornerRadius = CornerRadius(radius, radius)))
             }
@@ -474,12 +474,12 @@ private fun ThinkingLevelSection(
                 cornerRadius = CornerRadius(radius, radius),
             )
 
-            // At the top level the fill must run to the capsule's right end so the rounded cap stays coloured.
-            val atMax = thumbPosition >= (count - 1).toFloat() - 0.0001f
-            val fillEnd = if (atMax) width else thumbX
+            // The fill is always a rounded capsule ending at the thumb's right cap (full width at max),
+            // so both ends stay semicircular at every level rather than only when pulled to the top.
+            val fillEnd = (thumbX + radius).coerceAtMost(width)
             clipPath(capsule) {
                 if (fillEnd > 1f) {
-                    drawRect(
+                    drawRoundRect(
                         brush = Brush.horizontalGradient(
                             colors = if (isTop) listOf(blue, indigo, violet) else listOf(blue, blueLight),
                             startX = 0f,
@@ -487,6 +487,7 @@ private fun ThinkingLevelSection(
                         ),
                         topLeft = Offset(0f, cy - radius),
                         size = Size(fillEnd, trackH),
+                        cornerRadius = CornerRadius(radius, radius),
                     )
                     if (isHigh && !colors.highContrast && fillEnd > 18.dp.toPx()) {
                         val starCount = if (isTop) 16 else 10

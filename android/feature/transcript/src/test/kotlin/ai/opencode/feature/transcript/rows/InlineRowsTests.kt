@@ -449,6 +449,18 @@ class InlineRowsTests {
         assertTrue("Tapping a lone tool opens it and the choice persists", state.isOpen(kind, lone.id, startsOpen = false))
     }
 
+    @Test fun aLoneToolRowSummarizesTheToolNotAUsedGroup() {
+        val lone = InlineToolRow.rows(listOf(tool("t1", call("shell", mapOf("command" to str("ls"))))))
+        val direct = InlineToolRow.directRows(lone)
+        assertNotNull(direct)
+        assertEquals(1, direct!!.size)
+        assertEquals("Shell", direct.single().name)
+        assertEquals("ls", direct.single().detail)
+        assertFalse(direct.single().name.startsWith("Used"))
+        assertTrue(InlineToolRow.rendersStandalone(listOf(tool("t1", call("shell", mapOf("command" to str("ls")))))))
+        assertFalse(InlineToolRow.rendersStandalone(listOf(tool("t1", call("shell")), tool("t2", call("shell")))))
+    }
+
     @Test fun thoughtsStartOpenOnlyWhileStreamingAndFinishCollapsedUnlessToggled() {
         val kind = TranscriptDisclosureState.Kind.Thoughts
         val state = TranscriptDisclosureState()

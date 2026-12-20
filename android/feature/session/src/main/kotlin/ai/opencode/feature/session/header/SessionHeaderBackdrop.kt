@@ -66,7 +66,7 @@ fun SessionHeaderBackdrop(
                 HazeProgressive.verticalGradient(
                     startY = 0f,
                     startIntensity = 1f,
-                    endY = bandHeightPx * 0.6f,
+                    endY = bandHeightPx,
                     endIntensity = 0f,
                 ),
             )

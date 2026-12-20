@@ -271,6 +271,10 @@ data class InlineToolRow(
             return if (singleTool || loneNotice) rows else null
         }
 
+        /** Whether [items] render as standalone rows instead of a Used N group. */
+        fun rendersStandalone(items: List<OpenCodeTranscriptItem>): Boolean =
+            directRows(rows(flattened(items))) != null
+
         /** A reasoning summary's leading `**Title**` line, or the thought's first line. */
         fun thoughtTitle(text: String): String? = summaryTitle(text) ?: text.lineSequence().firstOrNull()?.trim()?.nonEmpty
 

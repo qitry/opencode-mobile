@@ -7,6 +7,7 @@ import ai.opencode.feature.drawer.motion.DrawerMotionTunables
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,18 +47,18 @@ class DrawerSpacingTests {
     /** What the drawer ships: Sidebar Grey spacing. */
     @Test
     fun defaultsAreWhatShipped() {
-        // Compact sidebar rows: 10 dp radius, 24 dp rows, 14 sp subheadline titles.
+        // Sidebar rows: 10 dp radius, 36 dp rows, 14 sp subheadline titles.
         val shipped: List<Triple<String, Dp, Float>> = listOf(
-            Triple("drawer.row.height", DrawerTunables.rowHeight, 24f),
+            Triple("drawer.row.height", DrawerTunables.rowHeight, 36f),
             Triple("drawer.row.gap", DrawerTunables.rowGap, 0f),
             Triple("drawer.row.edge", DrawerTunables.rowEdge, 8f),
             Triple("drawer.row.textInset", DrawerTunables.textInset, 8f),
             Triple("drawer.row.trailingInset", DrawerTunables.trailingInset, 10f),
             Triple("drawer.row.cornerRadius", DrawerTunables.rowCornerRadius, 10f),
-            Triple("drawer.section.above", DrawerTunables.sectionAbove, 2f),
-            Triple("drawer.section.height", DrawerTunables.sectionHeight, 20f),
+            Triple("drawer.section.above", DrawerTunables.sectionAbove, 4f),
+            Triple("drawer.section.height", DrawerTunables.sectionHeight, 24f),
             Triple("drawer.section.below", DrawerTunables.sectionBelow, 0f),
-            Triple("drawer.section.gap", DrawerTunables.sectionGap, 2f),
+            Triple("drawer.section.gap", DrawerTunables.sectionGap, 4f),
             Triple("drawer.shortcuts.top", DrawerTunables.shortcutsTop, 0f),
             Triple("drawer.shortcuts.gap", DrawerTunables.shortcutsGap, 0f),
             Triple("drawer.shortcuts.below", DrawerTunables.shortcutsBelow, 0f),
@@ -83,6 +84,7 @@ class DrawerSpacingTests {
         assertEquals(DrawerEdgeStyle.Soft, DrawerTunables.bottomEdge)
         assertEquals(DrawerBottomEdgeMode.System, DrawerTunables.bottomMode)
         assertEquals(DrawerTextStyle.Subheadline, DrawerTunables.rowFont)
+        assertEquals(18.sp, DrawerTunables.rowLineHeight)
         // Sidebar Grey: headline secondary headers and a title-size title, medium unread and
         // waiting rows, read rows at 86% and a 15 pt Catch Up count.
         assertEquals(DrawerTextStyle.Headline, DrawerTunables.sectionFont)
@@ -99,7 +101,7 @@ class DrawerSpacingTests {
         assertEquals(10.dp, DrawerMetrics.trailingInset)
         assertEquals(16.dp, DrawerMetrics.leadingEdge)
         assertEquals(10.dp, DrawerMetrics.rowCornerRadius)
-        assertEquals(24.dp, DrawerMetrics.rowHeight)
+        assertEquals(36.dp, DrawerMetrics.rowHeight)
     }
 
     @Test

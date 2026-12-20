@@ -21,6 +21,8 @@ import ai.opencode.core.store.Store
 import ai.opencode.core.store.StoreOf
 import ai.opencode.core.store.observe
 import ai.opencode.core.store.scope
+import ai.opencode.core.ui.OpenCodeMenuDefaults
+import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.ProviderIcon
 import ai.opencode.core.ui.SFSymbol
@@ -77,6 +79,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -122,6 +126,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -129,6 +134,9 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
@@ -785,8 +793,19 @@ private fun SessionAttachmentDropdown(
     )
     val hostView = LocalView.current
     val firstRow = remember { AccessibilityFocusTarget() }
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val titleStyle = OpenCodeTextStyles.callout.copy(fontWeight = FontWeight.Medium)
+    val textMeasurer = rememberTextMeasurer()
+    val widestTitle = items.maxOfOrNull {
+        textMeasurer.measure(it.title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis).size.width
+    } ?: 0
+    val rowChrome = OpenCodeMenuDefaults.iconSize + OpenCodeMenuDefaults.iconGap +
+        OpenCodeMenuDefaults.contentPadding.calculateStartPadding(layoutDirection) +
+        OpenCodeMenuDefaults.contentPadding.calculateEndPadding(layoutDirection)
+    val menuWidth = with(density) { widestTitle.toDp() + rowChrome }.coerceIn(112.dp, 150.dp)
     MenuReturnsTalkBackFocus(expanded, menu.plusButton)
-    OpenCodeButtonMenu(expanded, onDismiss, Modifier.testTag("attachment-menu"), fitContent = true) {
+    OpenCodeButtonMenu(expanded, onDismiss, Modifier.testTag("attachment-menu"), width = menuWidth) {
         MenuTakesTalkBackFocus(hostView, expanded, firstRow)
         for ((index, item) in items.withIndex()) {
             var rowModifier = Modifier.testTag("attachment-menu-${item.name.lowercase()}")

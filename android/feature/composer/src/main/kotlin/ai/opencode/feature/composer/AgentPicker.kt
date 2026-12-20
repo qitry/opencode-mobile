@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -53,6 +55,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -63,6 +66,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -194,11 +198,25 @@ private fun AgentMenu(
     onPick: (String) -> Unit,
 ) {
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val titleStyle = OpenCodeTextStyles.callout.copy(fontWeight = FontWeight.Medium)
+    val textMeasurer = rememberTextMeasurer()
+    val loadingLabel = stringResource(R.string.composer_agent_loading)
+    val labels = if (agents.isEmpty()) listOf(loadingLabel) else agents.map { it.displayName }
+    val widestTitle = labels.maxOfOrNull {
+        textMeasurer.measure(it, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis).size.width
+    } ?: 0
+    // Leading icon + gap, plus the always-present trailing check slot + gap.
+    val rowChrome = OpenCodeMenuDefaults.iconSize + OpenCodeMenuDefaults.iconGap +
+        OpenCodeMenuDefaults.iconSize + OpenCodeMenuDefaults.iconGap +
+        OpenCodeMenuDefaults.contentPadding.calculateStartPadding(layoutDirection) +
+        OpenCodeMenuDefaults.contentPadding.calculateEndPadding(layoutDirection)
+    val menuWidth = with(density) { widestTitle.toDp() + rowChrome }.coerceIn(112.dp, 150.dp)
     val currentIndex = agents.indexOfFirst { it.id == currentID }
     OpenCodeButtonMenu(
         expanded = open,
         onDismissRequest = onDismiss,
-        fitContent = true,
+        width = menuWidth,
         initialScroll = { viewportPx ->
             val rowPx = with(density) { OpenCodeMenuDefaults.itemHeight.roundToPx() }
             var initial = (currentIndex + 1) * rowPx - viewportPx + rowPx / 2
@@ -207,7 +225,7 @@ private fun AgentMenu(
         },
     ) {
         if (agents.isEmpty()) {
-            AgentMenuRow(stringResource(R.string.composer_agent_loading), isOn = false, enabled = false) {}
+            AgentMenuRow(loadingLabel, isOn = false, enabled = false) {}
         }
         for (agent in agents) {
             AgentMenuRow(agent.displayName, isOn = agent.id == currentID, enabled = true) {

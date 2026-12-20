@@ -1,7 +1,9 @@
 package ai.opencode.feature.transcript
 
 import ai.opencode.core.sharing.TranscriptVerbosity
+import ai.opencode.feature.media.TranscriptMetrics
 import ai.opencode.feature.transcript.markdown.OpenCodeMarkdownBlock
+import ai.opencode.feature.transcript.rows.InlineRowMetrics
 import ai.opencode.feature.transcript.rows.InlineToolRow
 import ai.opencode.feature.transcript.rows.ReplySpeed
 import ai.opencode.feature.transcript.user.TranscriptUserMessage
@@ -12,6 +14,7 @@ import ai.opencode.server.model.OpenCodeQueuedInput
 import ai.opencode.server.model.OpenCodeDelivery
 import ai.opencode.server.model.OpenCodeToolCall
 import ai.opencode.server.model.OpenCodeTranscriptItem
+import androidx.compose.ui.unit.dp
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,6 +76,31 @@ class TranscriptEntryTests {
         assertEquals(0, TranscriptEntry.entryStart(1, items))
         assertEquals(2, TranscriptEntry.entryStart(2, items))
         assertEquals(3, TranscriptEntry.entryStart(3, items))
+    }
+
+    @Test
+    fun thoughtAndToolGroupsSitTightlyInBothDirections() {
+        val entries = TranscriptEntry.build(
+            listOf(
+                OpenCodeTranscriptItem.Reasoning("r1", "Think."),
+                tool("read"),
+                OpenCodeTranscriptItem.Reasoning("r2", "Think again."),
+            ),
+        )
+        val thoughtBefore = entries[0]
+        val loneTool = entries[1]
+        val thoughtAfter = entries[2]
+        assertEquals(RowInsets(TranscriptMetrics.compact, TranscriptMetrics.compact), thoughtBefore.rowInsets)
+        assertEquals(RowInsets(0.dp, 0.dp), loneTool.rowInsets)
+        assertEquals(RowInsets(TranscriptMetrics.compact, TranscriptMetrics.compact), thoughtAfter.rowInsets)
+        val standalonePadding = InlineRowMetrics.rowPadding
+        assertEquals(8.dp, thoughtBefore.rowInsets.bottom + loneTool.rowInsets.top + standalonePadding)
+        assertEquals(8.dp, standalonePadding + loneTool.rowInsets.bottom + thoughtAfter.rowInsets.top)
+
+        val group = TranscriptEntry.build(listOf(tool("read"), tool("shell"))).single()
+        assertEquals(RowInsets(TranscriptMetrics.compact, TranscriptMetrics.compact), group.rowInsets)
+        assertEquals(8.dp, thoughtBefore.rowInsets.bottom + group.rowInsets.top)
+        assertEquals(8.dp, group.rowInsets.bottom + thoughtAfter.rowInsets.top)
     }
 
     @Test

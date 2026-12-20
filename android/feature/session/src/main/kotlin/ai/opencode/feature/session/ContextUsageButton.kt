@@ -21,7 +21,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +30,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -83,6 +81,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.launch
@@ -309,13 +308,13 @@ private fun ThinkingLevelSection(
     val nodeInset = thumbRadius + 2.dp
     val trackHeight = 26.dp
     val centerY = 34.dp
-    val blue = if (colors.isDark) Color(0xFF4C9DFF) else Color(0xFF1F7AF0)
+    val blue = if (colors.isDark) Color(0xFF4C9DFF) else Color(0xFF1E6FE0)
     val blueLight = if (colors.isDark) Color(0xFF8BC4FF) else Color(0xFF5AA7FF)
+    val indigo = if (colors.isDark) Color(0xFF7B7CFF) else Color(0xFF4F46E5)
     val violet = if (colors.isDark) Color(0xFFB388FF) else Color(0xFF7C3AED)
-    val pink = if (colors.isDark) Color(0xFFE879F9) else Color(0xFFC026D3)
     val isTop = previewIndex == count - 1 && count > 1
     val isHigh = previewIndex > 0
-    val glowColor = if (isTop) violet else blue
+    val accent = if (isTop) violet else blue
     val levelColor = when {
         colors.highContrast -> colors.text
         isTop -> if (colors.isDark) Color(0xFFC4A6FF) else Color(0xFF6D28D9)
@@ -326,12 +325,11 @@ private fun ThinkingLevelSection(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isTop) 2600 else 3400, easing = LinearEasing),
+            animation = tween(durationMillis = if (isTop) 3600 else 4400, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "particlePhase",
     )
-    val pulse = if (reduceMotion) 0f else sin(particlePhase * 2f * PI.toFloat())
     val dragRing by animateFloatAsState(
         targetValue = if (dragging) 1f else 0f,
         animationSpec = Motion.layout.animation(reduceMotion = reduceMotion),
@@ -466,138 +464,155 @@ private fun ThinkingLevelSection(
             val capsule = Path().apply {
                 addRoundRect(RoundRect(left = 0f, top = cy - radius, right = width, bottom = cy + radius, cornerRadius = CornerRadius(radius, radius)))
             }
+            val thumbR = thumbRadius.toPx()
+            val phase = if (reduceMotion) 0f else particlePhase
 
-            if (isHigh && !colors.highContrast) {
-                val glowAlpha = if (isTop) 0.26f + 0.08f * pulse else 0.14f
-                drawRoundRect(
-                    color = glowColor.copy(alpha = glowAlpha.coerceIn(0f, 0.45f)),
-                    topLeft = Offset(0f, cy - radius - 3.dp.toPx()),
-                    size = Size(width, trackH + 6.dp.toPx()),
-                    cornerRadius = CornerRadius(radius + 3.dp.toPx(), radius + 3.dp.toPx()),
-                )
-            }
             drawRoundRect(
                 color = trackColor,
                 topLeft = Offset(0f, cy - radius),
                 size = Size(width, trackH),
                 cornerRadius = CornerRadius(radius, radius),
             )
-            if (thumbX > 1f) {
-                val brush = Brush.horizontalGradient(
-                    colors = if (isTop) listOf(blue, Color(0xFF6C8CFF), violet, pink) else listOf(blue, blueLight),
-                    startX = 0f,
-                    endX = width,
-                )
-                clipPath(capsule) {
+
+            clipPath(capsule) {
+                if (thumbX > 1f) {
                     drawRect(
-                        brush = brush,
+                        brush = Brush.horizontalGradient(
+                            colors = if (isTop) listOf(blue, indigo, violet) else listOf(blue, blueLight),
+                            startX = 0f,
+                            endX = width,
+                        ),
                         topLeft = Offset(0f, cy - radius),
                         size = Size(thumbX, trackH),
                     )
-                    // Flowing highlight on the top tier.
-                    if (isTop && !reduceMotion && !colors.highContrast && thumbX > 22.dp.toPx()) {
-                        val sweepX = thumbX * ((particlePhase + 0.15f) % 1f)
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.20f),
-                            radius = 6.dp.toPx(),
-                            center = Offset(sweepX, cy),
-                        )
-                    }
-                    // Star field inside the filled portion: sparse on high tiers, denser at max.
-                    if (isHigh && !colors.highContrast && thumbX > 16.dp.toPx()) {
-                        val starCount = if (isTop) 14 else 8
+                    if (isHigh && !colors.highContrast && thumbX > 18.dp.toPx()) {
+                        val starCount = if (isTop) 16 else 10
+                        val edge = 2.dp.toPx()
+                        val maxX = (thumbX - edge).coerceAtLeast(edge)
                         for (i in 0 until starCount) {
                             val seed = (i * 0.6180339f + 0.17f) % 1f
-                            val drift = if (reduceMotion) 0f else (particlePhase * (if (i % 2 == 0) 1f else -1f) + i * 0.137f)
-                            val px = thumbX * ((seed + drift * 0.06f) % 1f)
-                            val wave = sin((seed * 6.283f + particlePhase * 6.283f + i * 0.9f).toDouble()).toFloat()
-                            val py = cy + wave * radius * 0.58f
-                            val twinkle = 0.55f + 0.35f * sin((particlePhase * 6.283f + i * 1.7f).toDouble()).toFloat()
-                            val alpha = (if (isTop) twinkle + 0.08f else twinkle * 0.8f).coerceIn(0.2f, 0.9f)
-                            drawSparkle(
-                                center = Offset(px.coerceIn(2.dp.toPx(), (width - 2.dp.toPx()).coerceAtLeast(2.dp.toPx())), py),
-                                outer = (if (i % 4 == 0) 2.6f else 1.9f).dp.toPx(),
-                                inner = (if (i % 4 == 0) 0.8f else 0.6f).dp.toPx(),
+                            val drift = if (reduceMotion) 0f else phase * (if (i % 2 == 0) 1f else -1f) * 0.05f
+                            val nx = ((seed + drift) % 1f + 1f) % 1f
+                            val px = (nx * thumbX).coerceIn(edge, maxX)
+                            val wave = sin((seed * 6.283f + phase * 6.283f + i * 0.9f).toDouble()).toFloat()
+                            val py = cy + wave * radius * 0.55f
+                            val twinkle = if (reduceMotion) 0.78f else 0.52f + 0.34f * sin((phase * 6.283f + i * 1.7f).toDouble()).toFloat()
+                            val alpha = (if (isTop) twinkle else twinkle * 0.78f).coerceIn(0.20f, 0.78f)
+                            drawCircle(
                                 color = Color.White.copy(alpha = alpha),
-                                rotation = (i * 0.6f + particlePhase * 1.4f),
+                                radius = (if (i % 5 == 0) 0.85f else 0.5f).dp.toPx(),
+                                center = Offset(px, py),
                             )
                         }
                     }
                 }
-            }
-            if (count > 1) {
-                for (index in 0 until count) {
-                    val x = nodeStart + (nodeEnd - nodeStart) * (index.toFloat() / (count - 1))
-                    val filled = index <= previewIndex
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = if (colors.isDark) 0.12f else 0.22f),
+                        0.45f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = if (colors.isDark) 0.24f else 0.12f),
+                        startY = cy - radius,
+                        endY = cy + radius,
+                    ),
+                    topLeft = Offset(0f, cy - radius),
+                    size = Size(width, trackH),
+                    cornerRadius = CornerRadius(radius, radius),
+                )
+                val hairlineInset = 0.5.dp.toPx()
+                drawRoundRect(
+                    color = if (colors.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f),
+                    topLeft = Offset(hairlineInset, cy - radius + hairlineInset),
+                    size = Size(width - hairlineInset * 2, trackH - hairlineInset * 2),
+                    cornerRadius = CornerRadius(radius - hairlineInset, radius - hairlineInset),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+                if (count > 1) {
+                    for (index in 0 until count) {
+                        val x = nodeStart + (nodeEnd - nodeStart) * (index.toFloat() / (count - 1))
+                        val filled = index <= previewIndex
+                        val nodeColor = when {
+                            filled -> Color.White.copy(alpha = 0.92f)
+                            colors.highContrast -> colors.text.copy(alpha = 0.65f)
+                            colors.isDark -> Color.White.copy(alpha = 0.42f)
+                            else -> colors.text.copy(alpha = 0.30f)
+                        }
+                        drawCircle(
+                            color = nodeColor,
+                            radius = if (index == previewIndex) 1.5.dp.toPx() else 1.1.dp.toPx(),
+                            center = Offset(x, cy),
+                        )
+                    }
+                }
+                val ringRadius = thumbR + 1.25.dp.toPx()
+                if (dragRing > 0.01f) {
                     drawCircle(
-                        color = if (filled) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.42f),
-                        radius = if (index == previewIndex) 2.2.dp.toPx() else 1.7.dp.toPx(),
-                        center = Offset(x, cy),
+                        color = accent.copy(alpha = 0.14f * dragRing),
+                        radius = ringRadius,
+                        center = Offset(thumbX, cy),
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.55f * dragRing),
+                        radius = ringRadius,
+                        center = Offset(thumbX, cy),
+                        style = Stroke(width = 1.2.dp.toPx()),
                     )
                 }
-            }
-            // The drag disc's translucent rim fades in only while dragging.
-            if (dragRing > 0.01f) {
                 drawCircle(
-                    color = glowColor.copy(alpha = 0.18f * dragRing),
-                    radius = 17.5.dp.toPx(),
-                    center = Offset(thumbX, cy),
+                    color = Color.Black.copy(alpha = if (colors.isDark) 0.30f else 0.18f),
+                    radius = thumbR + 0.5.dp.toPx(),
+                    center = Offset(thumbX, cy + 0.8.dp.toPx()),
                 )
                 drawCircle(
-                    color = glowColor.copy(alpha = 0.55f * dragRing),
-                    radius = 15.dp.toPx(),
-                    center = Offset(thumbX, cy),
-                    style = Stroke(width = 1.6.dp.toPx()),
-                )
-            }
-            drawCircle(
-                color = Color.Black.copy(alpha = if (colors.isDark) 0.28f else 0.16f),
-                radius = 11.5.dp.toPx(),
-                center = Offset(thumbX, cy + 1.5.dp.toPx()),
-            )
-            val thumbR = thumbRadius.toPx()
-            drawCircle(
-                color = Color.White,
-                radius = thumbR,
-                center = Offset(thumbX, cy),
-            )
-            // A tiny starfield inside the drag disc: clipped twinkling stars instead of a single dot.
-            val thumbClip = Path().apply {
-                addOval(Rect(thumbX - thumbR, cy - thumbR, thumbX + thumbR, cy + thumbR))
-            }
-            clipPath(thumbClip) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(glowColor.copy(alpha = if (isTop) 0.24f else 0.14f), Color.Transparent),
-                        center = Offset(thumbX, cy),
-                        radius = thumbR,
-                    ),
+                    color = Color.White,
                     radius = thumbR,
                     center = Offset(thumbX, cy),
                 )
-                val starCount = if (isTop) 13 else if (isHigh) 10 else 7
-                val starColors = listOf(blue, violet, pink)
-                for (i in 0 until starCount) {
-                    val angle = (i * 2.399f) + (if (reduceMotion) 0f else particlePhase * 2f * PI.toFloat())
-                    val distance = thumbR * (0.12f + 0.68f * ((i * 0.618f) % 1f))
-                    val sx = thumbX + kotlin.math.cos(angle) * distance
-                    val sy = cy + sin(angle) * distance
-                    val twinkle = 0.55f + 0.4f * sin((particlePhase * 6.283f + i * 1.9f).toDouble()).toFloat()
-                    val alpha = twinkle.coerceIn(0.35f, 0.95f)
-                    if (i % 3 == 0) {
-                        drawSparkle(
-                            center = Offset(sx, sy),
-                            outer = (if (i == 0) 2.4f else 1.7f).dp.toPx(),
-                            inner = (if (i == 0) 0.75f else 0.5f).dp.toPx(),
-                            color = starColors[i % starColors.size].copy(alpha = alpha),
-                            rotation = angle,
-                        )
-                    } else {
-                        drawCircle(
-                            color = Color.White.copy(alpha = alpha.coerceAtLeast(0.5f)),
-                            radius = (if (i % 4 == 0) 1.15f else 0.75f).dp.toPx(),
-                            center = Offset(sx, sy),
-                        )
+                val thumbClip = Path().apply {
+                    addOval(Rect(thumbX - thumbR, cy - thumbR, thumbX + thumbR, cy + thumbR))
+                }
+                clipPath(thumbClip) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accent.copy(alpha = if (isTop) 0.20f else 0.13f),
+                                accent.copy(alpha = 0.06f),
+                                Color.Transparent,
+                            ),
+                            center = Offset(thumbX - thumbR * 0.25f, cy - thumbR * 0.3f),
+                            radius = thumbR * 1.35f,
+                        ),
+                        radius = thumbR,
+                        center = Offset(thumbX, cy),
+                    )
+                    val starCount = if (isTop) 14 else if (isHigh) 11 else 9
+                    val starColors = listOf(blue, violet, accent)
+                    for (i in 0 until starCount) {
+                        val angle = i * 2.399f + phase * PI.toFloat()
+                        val distance = thumbR * (0.24f + 0.60f * ((i * 0.618f) % 1f))
+                        val sx = thumbX + cos(angle) * distance
+                        val sy = cy + sin(angle) * distance
+                        val twinkle = if (reduceMotion) 0.78f else 0.52f + 0.38f * sin((phase * 6.283f + i * 1.9f).toDouble()).toFloat()
+                        val alpha = twinkle.coerceIn(0.35f, 0.92f)
+                        if (i % 5 == 2) {
+                            drawSparkle(
+                                center = Offset(sx, sy),
+                                outer = (if (isTop) 1.9f else 1.6f).dp.toPx(),
+                                inner = 0.5f.dp.toPx(),
+                                color = (if (isTop) starColors[i % starColors.size] else violet).copy(alpha = alpha),
+                                rotation = angle,
+                            )
+                        } else {
+                            val dotColor = if (i % 6 == 0 && isTop) {
+                                starColors[i % starColors.size].copy(alpha = alpha)
+                            } else {
+                                Color.White.copy(alpha = alpha.coerceAtLeast(0.5f))
+                            }
+                            drawCircle(
+                                color = dotColor,
+                                radius = (if (i % 4 == 0) 0.95f else 0.6f).dp.toPx(),
+                                center = Offset(sx, sy),
+                            )
+                        }
                     }
                 }
             }

@@ -2,6 +2,7 @@ package ai.opencode.feature.transcript
 
 import androidx.compose.ui.unit.dp
 import ai.opencode.feature.media.TranscriptMetrics
+import ai.opencode.feature.transcript.rows.InlineToolRow
 import ai.opencode.feature.transcript.rows.TranscriptTimeStamps
 import ai.opencode.server.model.AgentFileReference
 import ai.opencode.server.model.OpenCodeImageAttachment
@@ -184,8 +185,12 @@ sealed interface TranscriptEntry {
                     is OpenCodeTranscriptItem.Notice if item.goal != null -> RowInsets(turn, turn)
                     else -> RowInsets(flow, flow)
                 }
-                is ToolGroup -> RowInsets(TranscriptMetrics.compact, flow)
-                is ThoughtGroup -> RowInsets(flow, TranscriptMetrics.compact)
+                is ToolGroup -> {
+                    // A standalone row already carries its own row padding; a Used N header has none.
+                    val inset = if (InlineToolRow.rendersStandalone(tools)) 0.dp else TranscriptMetrics.compact
+                    RowInsets(inset, inset)
+                }
+                is ThoughtGroup -> RowInsets(TranscriptMetrics.compact, TranscriptMetrics.compact)
                 // Belongs to the reply above it; the next row is a new turn.
                 is ReplyEnd -> RowInsets(flow, turn)
             }

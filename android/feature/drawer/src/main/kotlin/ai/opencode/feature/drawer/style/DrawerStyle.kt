@@ -217,7 +217,7 @@ object DrawerTunables {
 
     // Spacing. The leading edge is derived (`rowEdge + textInset`).
     /** Row height. */
-    val rowHeight: Dp = 24.dp
+    val rowHeight: Dp = 36.dp
     /** Row title line height. */
     val rowLineHeight: TextUnit = 18.sp
     /** Gap between rows. */
@@ -233,9 +233,9 @@ object DrawerTunables {
     /** Row text. */
     val rowFont: DrawerTextStyle = DrawerTextStyle.Subheadline
     /** Room above a header. */
-    val sectionAbove: Dp = 2.dp
+    val sectionAbove: Dp = 4.dp
     /** Header height. */
-    val sectionHeight: Dp = 20.dp
+    val sectionHeight: Dp = 24.dp
     /** Room below a header. */
     val sectionBelow: Dp = 0.dp
     /** Header text. */
@@ -282,7 +282,7 @@ object DrawerTunables {
     /** Pinned and Recents. */
     val sectionBreak: DrawerSectionBreak = DrawerSectionBreak.Header
     /** Gap between sections. */
-    val sectionGap: Dp = 2.dp
+    val sectionGap: Dp = 4.dp
     /** Unread and waiting tone. */
     val unreadTone: DrawerTone = DrawerTone.Primary
     /** Read weight. */

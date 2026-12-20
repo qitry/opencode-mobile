@@ -52,12 +52,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
@@ -259,19 +261,24 @@ private fun ThinkingLevelSection(
     val bigStyle = OpenCodeTextStyles.title3.copy(fontWeight = FontWeight.Bold)
     if (!scale.isAdjustable) {
         val defaultLabel = ModelLevelScale.label(null)
-        Column(
+        Row(
             Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp)
+                .padding(vertical = 4.dp)
                 .semantics {
                     contentDescription = label
                     stateDescription = defaultLabel
                     disabled()
                     testTag = "context-thinking-level"
                 },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Text(
+                text = label,
+                style = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.Medium),
+                color = colors.secondaryText,
+                modifier = Modifier.weight(1f),
+            )
             Text(
                 text = defaultLabel,
                 style = bigStyle,
@@ -296,7 +303,8 @@ private fun ThinkingLevelSection(
     val scope = rememberCoroutineScope()
     var trackWidthPx by remember { mutableIntStateOf(0) }
     val levelText = ModelLevelScale.label(scale.level(previewIndex))
-    val inset = 4.dp
+    val thumbRadius = 11.dp
+    val nodeInset = thumbRadius + 2.dp
     val trackHeight = 26.dp
     val centerY = 34.dp
     val blue = if (colors.isDark) Color(0xFF4C9DFF) else Color(0xFF1F7AF0)
@@ -342,16 +350,25 @@ private fun ThinkingLevelSection(
 
     Column(
         verticalArrangement = Arrangement.spacedBy(2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = levelText,
-            style = bigStyle,
-            color = levelColor,
-            maxLines = 1,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.Medium),
+                color = colors.secondaryText,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = levelText,
+                style = bigStyle,
+                color = levelColor,
+                maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            )
+        }
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -364,7 +381,7 @@ private fun ThinkingLevelSection(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val width = trackWidthPx
                         if (width <= 0) return@awaitEachGesture
-                        val insetPx = inset.toPx()
+                        val insetPx = nodeInset.toPx()
                         val usable = (width - 2 * insetPx).coerceAtLeast(1f)
                         fun positionAt(x: Float): Float {
                             val fraction = ((x - insetPx) / usable).coerceIn(0f, 1f)
@@ -428,96 +445,102 @@ private fun ThinkingLevelSection(
                     testTag = "context-thinking-level"
                 },
         ) {
-            val startX = inset.toPx()
-            val endX = size.width - inset.toPx()
+            val width = size.width
             val cy = centerY.toPx()
             val trackH = trackHeight.toPx()
             val radius = trackH / 2f
+            val insetPx = nodeInset.toPx()
+            val nodeStart = insetPx
+            val nodeEnd = width - insetPx
             val thumbPosition = (if (dragging) dragPosition else position.value).coerceIn(0f, (count - 1).toFloat())
             val fraction = if (count > 1) thumbPosition / (count - 1) else 0f
-            val thumbX = startX + (endX - startX) * fraction
+            val thumbX = nodeStart + (nodeEnd - nodeStart) * fraction
             val trackColor = colors.text.copy(alpha = if (colors.highContrast) 0.32f else if (colors.isDark) 0.18f else 0.10f)
+            val capsule = Path().apply {
+                addRoundRect(RoundRect(left = 0f, top = cy - radius, right = width, bottom = cy + radius, cornerRadius = CornerRadius(radius, radius)))
+            }
 
+            if (isHigh && !colors.highContrast) {
+                val glowAlpha = if (isTop) 0.26f + 0.08f * pulse else 0.14f
+                drawRoundRect(
+                    color = glowColor.copy(alpha = glowAlpha.coerceIn(0f, 0.45f)),
+                    topLeft = Offset(0f, cy - radius - 3.dp.toPx()),
+                    size = Size(width, trackH + 6.dp.toPx()),
+                    cornerRadius = CornerRadius(radius + 3.dp.toPx(), radius + 3.dp.toPx()),
+                )
+            }
             drawRoundRect(
                 color = trackColor,
-                topLeft = Offset(startX, cy - radius),
-                size = Size(endX - startX, trackH),
+                topLeft = Offset(0f, cy - radius),
+                size = Size(width, trackH),
                 cornerRadius = CornerRadius(radius, radius),
             )
-            if (thumbX > startX + 1f) {
-                val fillWidth = thumbX - startX
-                if (isHigh && !colors.highContrast) {
-                    val glowAlpha = if (isTop) 0.28f + 0.10f * pulse else 0.14f
-                    drawRoundRect(
-                        color = glowColor.copy(alpha = glowAlpha.coerceIn(0f, 0.5f)),
-                        topLeft = Offset(startX - 3.dp.toPx(), cy - radius - 3.dp.toPx()),
-                        size = Size((fillWidth + 6.dp.toPx()).coerceAtMost(endX - startX + 6.dp.toPx()), trackH + 6.dp.toPx()),
-                        cornerRadius = CornerRadius(radius + 3.dp.toPx(), radius + 3.dp.toPx()),
-                    )
-                }
+            if (thumbX > 1f) {
                 val brush = Brush.horizontalGradient(
-                    colors = if (isTop) {
-                        listOf(blue, Color(0xFF6C8CFF), violet, pink)
-                    } else if (isHigh) {
-                        listOf(blue, blueLight)
-                    } else {
-                        listOf(blue, blueLight)
-                    },
-                    startX = startX,
-                    endX = startX + fillWidth.coerceAtLeast(1f),
+                    colors = if (isTop) listOf(blue, Color(0xFF6C8CFF), violet, pink) else listOf(blue, blueLight),
+                    startX = 0f,
+                    endX = width,
                 )
-                drawRoundRect(
-                    brush = brush,
-                    topLeft = Offset(startX, cy - radius),
-                    size = Size(fillWidth.coerceAtLeast(trackH * 0.5f).coerceAtMost(endX - startX), trackH),
-                    cornerRadius = CornerRadius(radius, radius),
-                )
-                // Flowing light streak on the top tier.
-                if (isTop && !reduceMotion && !colors.highContrast && fillWidth > 18.dp.toPx()) {
-                    val sweep = ((particlePhase + 0.15f) % 1f)
-                    val sweepX = startX + fillWidth * sweep
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.22f),
-                        radius = 5.dp.toPx(),
-                        center = Offset(sweepX, cy),
+                clipPath(capsule) {
+                    drawRect(
+                        brush = brush,
+                        topLeft = Offset(0f, cy - radius),
+                        size = Size(thumbX, trackH),
                     )
-                }
-                // Floating particles inside the filled portion: sparse on high tiers, denser at max.
-                if (isHigh && !colors.highContrast && fillWidth > 12.dp.toPx()) {
-                    val particleCount = if (isTop) 18 else 10
-                    for (i in 0 until particleCount) {
-                        val seed = (i * 0.6180339f) % 1f
-                        val drift = if (reduceMotion) 0f else (particlePhase + i * 0.137f) % 1f
-                        val px = startX + fillWidth * ((seed + drift * 0.22f) % 1f)
-                        val wave = sin((seed * 6.283f + particlePhase * 6.283f + i).toDouble()).toFloat()
-                        val py = cy + wave * radius * 0.62f
-                        val twinkle = 0.45f + 0.35f * sin((particlePhase * 6.283f + i * 1.7f).toDouble()).toFloat()
-                        val alpha = (if (isTop) twinkle + 0.12f else twinkle * 0.8f).coerceIn(0.15f, 0.85f)
+                    // Flowing highlight on the top tier.
+                    if (isTop && !reduceMotion && !colors.highContrast && thumbX > 22.dp.toPx()) {
+                        val sweepX = thumbX * ((particlePhase + 0.15f) % 1f)
                         drawCircle(
-                            color = Color.White.copy(alpha = alpha),
-                            radius = (if (i % 4 == 0) 1.7f else 1.05f).dp.toPx(),
-                            center = Offset(px, py),
+                            color = Color.White.copy(alpha = 0.20f),
+                            radius = 6.dp.toPx(),
+                            center = Offset(sweepX, cy),
                         )
+                    }
+                    // Star field inside the filled portion: sparse on high tiers, denser at max.
+                    if (isHigh && !colors.highContrast && thumbX > 16.dp.toPx()) {
+                        val starCount = if (isTop) 14 else 8
+                        for (i in 0 until starCount) {
+                            val seed = (i * 0.6180339f + 0.17f) % 1f
+                            val drift = if (reduceMotion) 0f else (particlePhase * (if (i % 2 == 0) 1f else -1f) + i * 0.137f)
+                            val px = thumbX * ((seed + drift * 0.06f) % 1f)
+                            val wave = sin((seed * 6.283f + particlePhase * 6.283f + i * 0.9f).toDouble()).toFloat()
+                            val py = cy + wave * radius * 0.58f
+                            val twinkle = 0.55f + 0.35f * sin((particlePhase * 6.283f + i * 1.7f).toDouble()).toFloat()
+                            val alpha = (if (isTop) twinkle + 0.08f else twinkle * 0.8f).coerceIn(0.2f, 0.9f)
+                            drawSparkle(
+                                center = Offset(px.coerceIn(2.dp.toPx(), (width - 2.dp.toPx()).coerceAtLeast(2.dp.toPx())), py),
+                                outer = (if (i % 4 == 0) 2.6f else 1.9f).dp.toPx(),
+                                inner = (if (i % 4 == 0) 0.8f else 0.6f).dp.toPx(),
+                                color = Color.White.copy(alpha = alpha),
+                                rotation = (i * 0.6f + particlePhase * 1.4f),
+                            )
+                        }
                     }
                 }
             }
             if (count > 1) {
                 for (index in 0 until count) {
-                    val x = startX + (endX - startX) * (index.toFloat() / (count - 1))
+                    val x = nodeStart + (nodeEnd - nodeStart) * (index.toFloat() / (count - 1))
                     val filled = index <= previewIndex
                     drawCircle(
-                        color = if (filled) Color.White.copy(alpha = 0.72f) else colors.text.copy(alpha = if (colors.isDark) 0.34f else 0.24f),
-                        radius = if (index == previewIndex) 2.4.dp.toPx() else 1.8.dp.toPx(),
+                        color = if (filled) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.42f),
+                        radius = if (index == previewIndex) 2.2.dp.toPx() else 1.7.dp.toPx(),
                         center = Offset(x, cy),
                     )
                 }
             }
-            // Soft glow + white thumb.
-            if (!colors.highContrast) {
+            // The drag disc's translucent rim is only shown while dragging.
+            if (dragging) {
                 drawCircle(
-                    color = glowColor.copy(alpha = (if (isTop) 0.34f else if (isHigh) 0.22f else 0.16f) + if (isTop && !reduceMotion) 0.06f * pulse else 0f),
-                    radius = 16.dp.toPx(),
+                    color = glowColor.copy(alpha = 0.18f),
+                    radius = 17.5.dp.toPx(),
                     center = Offset(thumbX, cy),
+                )
+                drawCircle(
+                    color = glowColor.copy(alpha = 0.55f),
+                    radius = 15.dp.toPx(),
+                    center = Offset(thumbX, cy),
+                    style = Stroke(width = 1.6.dp.toPx()),
                 )
             }
             drawCircle(
@@ -527,14 +550,47 @@ private fun ThinkingLevelSection(
             )
             drawCircle(
                 color = Color.White,
-                radius = 11.dp.toPx(),
+                radius = thumbRadius.toPx(),
                 center = Offset(thumbX, cy),
             )
-            drawCircle(
-                color = glowColor.copy(alpha = 0.55f),
-                radius = 2.2.dp.toPx(),
-                center = Offset(thumbX, cy),
-            )
+            // A tiny galaxy inside the drag disc: twinkling stars instead of a plain light dot.
+            val galaxyRadius = 7.2.dp.toPx()
+            val galaxyCount = if (isTop) 7 else if (isHigh) 5 else 4
+            val galaxyColors = listOf(blue, violet, pink)
+            for (i in 0 until galaxyCount) {
+                val angle = (i * 2.399f) + (if (reduceMotion) 0f else particlePhase * 2f * PI.toFloat())
+                val distance = galaxyRadius * (0.28f + 0.62f * ((i * 0.618f) % 1f))
+                val cx = thumbX + kotlin.math.cos(angle) * distance
+                val cyStar = cy + sin(angle) * distance
+                val twinkle = 0.55f + 0.4f * sin((particlePhase * 6.283f + i * 1.9f).toDouble()).toFloat()
+                drawSparkle(
+                    center = Offset(cx, cyStar),
+                    outer = (if (i == 0) 2.5f else 1.8f).dp.toPx(),
+                    inner = (if (i == 0) 0.8f else 0.55f).dp.toPx(),
+                    color = galaxyColors[i % galaxyColors.size].copy(alpha = twinkle.coerceIn(0.45f, 0.95f)),
+                    rotation = angle,
+                )
+            }
         }
     }
+}
+
+/** A four-point star sparkle used for the thinking meter's star field and drag-disc galaxy. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSparkle(
+    center: Offset,
+    outer: Float,
+    inner: Float,
+    color: Color,
+    rotation: Float,
+) {
+    val path = Path()
+    for (i in 0 until 8) {
+        val angle = rotation + i * (PI.toFloat() / 4f)
+        val radius = if (i % 2 == 0) outer else inner
+        val x = center.x + kotlin.math.cos(angle) * radius
+        val y = center.y + sin(angle) * radius
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    drawPath(path, color = color)
 }

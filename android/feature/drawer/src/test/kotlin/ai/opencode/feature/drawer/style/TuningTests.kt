@@ -65,7 +65,7 @@ class DrawerSpacingTests {
             Triple("drawer.header.searchGap", DrawerTunables.searchGap, 8f),
             Triple("drawer.footer.height", DrawerTunables.footerHeight, 44f),
             Triple("drawer.footer.padding", DrawerTunables.footerPadding, 18f),
-            Triple("drawer.edge.topGap", DrawerTunables.topGap, 0f),
+            Triple("drawer.edge.topGap", DrawerTunables.topGap, 10f),
             Triple("drawer.edge.bottomGap", DrawerTunables.bottomGap, 12f),
             Triple("drawer.edge.fade", DrawerTunables.fade, 19f),
             Triple("drawer.edge.blurRadius", DrawerTunables.blurRadius, 2.5f),

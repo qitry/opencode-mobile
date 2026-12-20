@@ -198,7 +198,7 @@ private fun AgentMenu(
     OpenCodeButtonMenu(
         expanded = open,
         onDismissRequest = onDismiss,
-        width = 200.dp,
+        width = 152.dp,
         initialScroll = { viewportPx ->
             val rowPx = with(density) { OpenCodeMenuDefaults.itemHeight.roundToPx() }
             var initial = (currentIndex + 1) * rowPx - viewportPx + rowPx / 2

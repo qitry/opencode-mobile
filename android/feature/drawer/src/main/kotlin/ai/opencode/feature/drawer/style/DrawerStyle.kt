@@ -353,7 +353,7 @@ object DrawerTunables {
     /** Wash stop (× title). */
     const val washStop: Float = 0.84f
     /** Room under the title. */
-    val topGap: Dp = 0.dp
+    val topGap: Dp = 10.dp
     /** Room above the controls. */
     val bottomGap: Dp = 12.dp
     /** Bottom edge. */

@@ -3,7 +3,6 @@ package ai.opencode.feature.transcript
 import ai.opencode.core.sharing.TranscriptVerbosity
 import ai.opencode.feature.media.TranscriptMetrics
 import ai.opencode.feature.transcript.markdown.OpenCodeMarkdownBlock
-import ai.opencode.feature.transcript.rows.InlineRowMetrics
 import ai.opencode.feature.transcript.rows.InlineToolRow
 import ai.opencode.feature.transcript.rows.ReplySpeed
 import ai.opencode.feature.transcript.user.TranscriptUserMessage

@@ -217,7 +217,7 @@ private fun Modifier.callSurface(shape: () -> Shape, color: Color, border: Color
     if (border.isSpecified) drawOutline(outline, border, style = Stroke(1.dp.toPx()))
 }
 
-private const val COMPOSER_GLASS_SHADOW_DP = 8f
+private const val COMPOSER_GLASS_SHADOW_DP = 6f
 
 /** The composer's frosted card: shadow, optional backdrop blur, translucent fill and hairline. */
 private fun Modifier.composerGlassSurface(
@@ -467,13 +467,13 @@ fun ComposerSurface(
         label = "expansionDim",
     )
     val colors = OpenCodeTheme.colors
-    val surfaceColor = if (colors.isDark) colors.floating.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.78f)
+    val surfaceColor = if (colors.isDark) colors.floating.copy(alpha = 0.60f) else Color.White.copy(alpha = 0.58f)
     val surfaceBorder = colors.border
     val cornerRadius = ComposerMetrics.cornerRadius
     val showsExpansion = activeExpansion?.isShown == true || (activeExpansion != null && expansionReach > 0)
     val glassFullAlpha by animateFloatAsState(if (surfaceExpanded) 1f else 0f, Motion.reducedFadeSpec(), label = "surfaceFull")
     val backdropHazeState = LocalComposerBackdropHaze.current
-    val blurStyle = remember { HazeBlurStyle { blurRadius(22.dp); noiseFactor(0.06f) } }
+    val blurStyle = remember { HazeBlurStyle { blurRadius(24.dp); noiseFactor(0f); backgroundColor(Color.Transparent) } }
     val haze = if (backdropHazeState != null) {
         Modifier.hazeBlur(input = HazeInput.Sources(backdropHazeState), style = blurStyle)
     } else {

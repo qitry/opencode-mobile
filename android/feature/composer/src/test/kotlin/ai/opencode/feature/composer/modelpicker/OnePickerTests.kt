@@ -3,6 +3,7 @@ package ai.opencode.feature.composer.modelpicker
 import ai.opencode.core.motion.SpringSolver
 import ai.opencode.core.testing.TestIsolationRule
 import ai.opencode.server.model.OpenCodeModel
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.ui.geometry.Rect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,6 +29,13 @@ class OnePickerTests {
 
     private val catalog: List<OpenCodeModel>
         get() = listOf(opusZen, haiku, sonnetAnthropic, astra, carbon, halcyonLumen)
+
+    @Test
+    fun favoriteSwipeActionIsHiddenAtRestAndVisibleWhileSwiping() {
+        assertFalse(favoriteSwipeActionVisible(SwipeToDismissBoxValue.Settled))
+        assertTrue(favoriteSwipeActionVisible(SwipeToDismissBoxValue.StartToEnd))
+        assertTrue(favoriteSwipeActionVisible(SwipeToDismissBoxValue.EndToStart))
+    }
 
     @Test
     fun idleSectionsPlaceFavoritesThenFrozenRecentsWithCurrentModelThenProviders() {

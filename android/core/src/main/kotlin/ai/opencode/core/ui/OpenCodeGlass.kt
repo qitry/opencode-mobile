@@ -90,6 +90,7 @@ private class GlassMenuEntry(
 ) {
     var anchor by mutableStateOf(Rect.Zero)
     var maxHeight by mutableStateOf<Dp?>(null)
+    var menuWidth by mutableStateOf<Dp?>(null)
     var scrollable by mutableStateOf(true)
     var onDismiss by mutableStateOf(initialDismiss)
     var content: @Composable ColumnScope.() -> Unit by mutableStateOf(initialContent)
@@ -201,7 +202,7 @@ fun Modifier.openCodeGlassBlur(
     val style = remember(radius) {
         HazeBlurStyle {
             blurRadius(radius)
-            noiseFactor(0.06f)
+            noiseFactor(0f)
         }
     }
     val input = remember(state) { HazeInput.Sources(state) }
@@ -247,6 +248,7 @@ fun OpenCodeGlassMenu(
     modifier: Modifier = Modifier,
     maxHeight: Dp? = null,
     scrollable: Boolean = true,
+    width: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     GlassMenuAnchor(
@@ -257,6 +259,7 @@ fun OpenCodeGlassMenu(
         initialScroll = null,
         contentModifier = Modifier,
         scrollable = scrollable,
+        menuWidth = width,
         content = content,
     )
 }
@@ -270,6 +273,7 @@ internal fun GlassMenuAnchor(
     initialScroll: ((viewportPx: Int) -> Int)? = null,
     contentModifier: Modifier = Modifier,
     scrollable: Boolean = true,
+    menuWidth: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val backdrop = LocalGlassBackdrop.current
@@ -283,6 +287,7 @@ internal fun GlassMenuAnchor(
         SideEffect {
             entry.anchor = anchor
             entry.maxHeight = maxHeight
+            entry.menuWidth = menuWidth
             entry.scrollable = scrollable
             entry.onDismiss = { currentDismiss() }
             entry.content = currentContent
@@ -419,6 +424,7 @@ private fun GlassMenuSlot(
                 shape = OpenCodeGlassDefaults.menuShape,
                 tint = tint,
                 opaque = colors.highContrast,
+                menuWidth = entry.menuWidth,
                 modifier = Modifier.graphicsLayer {
                     transformOrigin = origin.value
                     scaleX = scaleAnim.value
@@ -455,6 +461,7 @@ private fun GlassMenuCard(
     shape: Shape,
     tint: Color,
     opaque: Boolean,
+    menuWidth: Dp?,
     modifier: Modifier = Modifier,
 ) {
     val colors = OpenCodeTheme.colors
@@ -463,13 +470,12 @@ private fun GlassMenuCard(
     val blurStyle = remember(hazeState) {
         HazeBlurStyle {
             blurRadius(OpenCodeGlassDefaults.menuBlurRadius)
-            noiseFactor(0.05f)
+            noiseFactor(0f)
         }
     }
     val input = remember(hazeState) { hazeState?.let { HazeInput.Sources(it) } }
     var base = modifier
         .then(entry.contentModifier)
-        .shadow(16.dp, shape, clip = false)
         .clip(shape)
     if (!opaque && input != null) {
         base = base.hazeBlur(input = input, style = blurStyle, expandLayerBounds = false)
@@ -479,10 +485,10 @@ private fun GlassMenuCard(
         .border(OpenCodeGlassDefaults.hairline, colors.border, shape)
         .pointerInput(entry) { detectTapGestures { } }
         .then(
-            if (entry.scrollable) {
-                Modifier.widthIn(min = 200.dp, max = 340.dp).width(IntrinsicSize.Max)
-            } else {
-                Modifier.widthIn(min = 200.dp, max = 340.dp)
+            when {
+                menuWidth != null -> Modifier.width(menuWidth)
+                entry.scrollable -> Modifier.widthIn(min = 200.dp, max = 340.dp).width(IntrinsicSize.Max)
+                else -> Modifier.widthIn(min = 200.dp, max = 340.dp)
             },
         )
         .padding(vertical = OpenCodeMenuDefaults.containerPadding)

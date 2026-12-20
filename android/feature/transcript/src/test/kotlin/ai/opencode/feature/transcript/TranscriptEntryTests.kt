@@ -1,5 +1,6 @@
 package ai.opencode.feature.transcript
 
+import ai.opencode.core.sharing.TranscriptVerbosity
 import ai.opencode.feature.transcript.markdown.OpenCodeMarkdownBlock
 import ai.opencode.feature.transcript.rows.InlineToolRow
 import ai.opencode.feature.transcript.rows.ReplySpeed
@@ -88,7 +89,7 @@ class TranscriptEntryTests {
     }
 
     @Test
-    fun singleToolsKeepTheirGroupEntryIdentityForDirectRendering() {
+    fun singleToolsKeepTheirGroupEntryIdentityForStandaloneRendering() {
         val entries = TranscriptEntry.build(
             listOf(
                 tool("read"),
@@ -100,11 +101,13 @@ class TranscriptEntryTests {
         val readGroup = entries[0] as? TranscriptEntry.ToolGroup
         val readRows = readGroup?.let { InlineToolRow.rows(InlineToolRow.flattened(it.tools)) }
         val directRead = readRows?.let { InlineToolRow.directRows(it) }
-        assertTrue("A lone read renders directly", directRead != null && directRead.size == 1)
+        assertTrue("A lone read renders standalone", directRead != null && directRead.size == 1)
+        assertFalse("A lone read starts collapsed", directRead!!.single().directStartsOpen(TranscriptVerbosity.High))
         val agentGroup = entries[2] as? TranscriptEntry.ToolGroup
         val agentRows = agentGroup?.let { InlineToolRow.rows(InlineToolRow.flattened(it.tools)) }
         val directAgent = agentRows?.let { InlineToolRow.directRows(it) }
-        assertTrue("A lone subagent renders directly", directAgent != null && directAgent.size == 1)
+        assertTrue("A lone subagent renders standalone", directAgent != null && directAgent.size == 1)
+        assertFalse("A lone subagent starts collapsed", directAgent!!.single().directStartsOpen(TranscriptVerbosity.High))
     }
 
     @Test

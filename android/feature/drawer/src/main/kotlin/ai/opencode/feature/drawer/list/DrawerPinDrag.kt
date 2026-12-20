@@ -8,6 +8,7 @@ import ai.opencode.core.motion.motionFrameLoop
 import ai.opencode.core.motion.retarget
 import ai.opencode.core.tuning.AnimationTimeScale
 import ai.opencode.feature.drawer.style.DrawerMetrics
+import ai.opencode.feature.drawer.style.DrawerSectionBreak
 import ai.opencode.feature.drawer.style.DrawerTunables
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -193,7 +194,11 @@ class DrawerPinDrag {
     internal var cachedTopMinY = 0f
     internal var cachedFirstPinnedMinY = 0f
     internal var cachedFirstRecentMinY = 0f
-    internal var cachedHeaderHeight = 56f
+    internal var cachedHeaderHeight = if (DrawerTunables.sectionBreak == DrawerSectionBreak.Header) {
+        DrawerTunables.sectionAbove.value + DrawerTunables.sectionHeight.value + DrawerTunables.sectionBelow.value
+    } else {
+        max(DrawerTunables.sectionGap.value, 1f)
+    }
     /** The drag has scrolled the list ([autoScroll]): rows coming into view start in their slots. */
     internal var hasAutoScrolled = false
 

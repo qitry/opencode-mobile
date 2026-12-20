@@ -23,6 +23,7 @@ import ai.opencode.core.store.observe
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeIconButton
 import ai.opencode.core.ui.OpenCodeIconButtonStyle
+import ai.opencode.core.ui.OpenCodeMinTapTarget
 import ai.opencode.core.ui.OpenCodeNotice
 import ai.opencode.core.ui.OpenCodeNoticePresence
 import ai.opencode.core.ui.OpenCodeTextStyles
@@ -153,9 +154,10 @@ private val DrawerHeaderTop: Dp = 8.dp
 
 /**
  * New Session and Settings centred on the resting composer's line (`ComposerTunables.bottomGap` 0 +
- * (bar 56 − footer 50) / 2).
+ * (bar 56 − footer height) / 2), accounting for the 48 dp minimum tap target.
  */
-private val DrawerFooterBottom: Dp = ((ComposerTunables.barHeight - DrawerTunables.footerHeight.value) / 2).dp
+private val DrawerFooterBottom: Dp =
+    ((ComposerTunables.barHeight - maxOf(DrawerTunables.footerHeight.value, OpenCodeMinTapTarget.value)) / 2).dp
 
 /**
  * The session drawer's panel: everything inside the drawer, for the container's `drawer` slot.
@@ -429,8 +431,8 @@ fun HomeDrawer(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = DrawerMetrics.rowEdge)
-                        .padding(top = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(top = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     UsageInsightsEntryRow(onClick = openUsageInsights)
                     ServerInfoEntryRow(server = current, onClick = openServerInfo)

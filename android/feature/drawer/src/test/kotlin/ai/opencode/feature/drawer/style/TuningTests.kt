@@ -46,24 +46,24 @@ class DrawerSpacingTests {
     /** What the drawer ships: Sidebar Grey spacing. */
     @Test
     fun defaultsAreWhatShipped() {
-        // Compact sidebar rows: 10 dp radius, 36 dp rows, 14 sp subheadline titles.
+        // Compact sidebar rows: 10 dp radius, 24 dp rows, 14 sp subheadline titles.
         val shipped: List<Triple<String, Dp, Float>> = listOf(
-            Triple("drawer.row.height", DrawerTunables.rowHeight, 36f),
+            Triple("drawer.row.height", DrawerTunables.rowHeight, 24f),
             Triple("drawer.row.gap", DrawerTunables.rowGap, 0f),
             Triple("drawer.row.edge", DrawerTunables.rowEdge, 8f),
             Triple("drawer.row.textInset", DrawerTunables.textInset, 8f),
             Triple("drawer.row.trailingInset", DrawerTunables.trailingInset, 10f),
             Triple("drawer.row.cornerRadius", DrawerTunables.rowCornerRadius, 10f),
-            Triple("drawer.section.above", DrawerTunables.sectionAbove, 4f),
-            Triple("drawer.section.height", DrawerTunables.sectionHeight, 24f),
+            Triple("drawer.section.above", DrawerTunables.sectionAbove, 2f),
+            Triple("drawer.section.height", DrawerTunables.sectionHeight, 20f),
             Triple("drawer.section.below", DrawerTunables.sectionBelow, 0f),
-            Triple("drawer.section.gap", DrawerTunables.sectionGap, 4f),
+            Triple("drawer.section.gap", DrawerTunables.sectionGap, 2f),
             Triple("drawer.shortcuts.top", DrawerTunables.shortcutsTop, 0f),
             Triple("drawer.shortcuts.gap", DrawerTunables.shortcutsGap, 0f),
             Triple("drawer.shortcuts.below", DrawerTunables.shortcutsBelow, 0f),
             Triple("drawer.header.bottom", DrawerTunables.headerBottom, 0f),
             Triple("drawer.header.searchGap", DrawerTunables.searchGap, 8f),
-            Triple("drawer.footer.height", DrawerTunables.footerHeight, 50f),
+            Triple("drawer.footer.height", DrawerTunables.footerHeight, 44f),
             Triple("drawer.footer.padding", DrawerTunables.footerPadding, 18f),
             Triple("drawer.edge.topGap", DrawerTunables.topGap, 0f),
             Triple("drawer.edge.bottomGap", DrawerTunables.bottomGap, 12f),
@@ -99,7 +99,7 @@ class DrawerSpacingTests {
         assertEquals(10.dp, DrawerMetrics.trailingInset)
         assertEquals(16.dp, DrawerMetrics.leadingEdge)
         assertEquals(10.dp, DrawerMetrics.rowCornerRadius)
-        assertEquals(36.dp, DrawerMetrics.rowHeight)
+        assertEquals(24.dp, DrawerMetrics.rowHeight)
     }
 
     @Test

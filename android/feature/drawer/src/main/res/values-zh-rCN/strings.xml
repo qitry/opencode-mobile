@@ -169,7 +169,7 @@
     <string name="drawer_appearance_preview_change_scroll">文本输出时保持滚动位置。</string>
     <string name="drawer_appearance_preview_change_tools">让**工具进度**一目了然。</string>
     <string name="drawer_notifications_change_error">无法更改通知设置，请重试。</string>
-    <string name="drawer_usage_insights_title">使用洞察</string>
+    <string name="drawer_usage_insights_title">词元使用统计</string>
     <string name="drawer_usage_insights_refresh">刷新</string>
     <string name="drawer_usage_insights_cancel">取消</string>
     <string name="drawer_usage_insights_progress">正在加载第 %1$d / %2$d 个会话</string>

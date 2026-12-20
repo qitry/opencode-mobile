@@ -8,11 +8,8 @@ import ai.opencode.core.ui.OpenCodeIconSize
 import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
-import ai.opencode.core.ui.openCodeHairline
-import ai.opencode.core.ui.openCodeTapTarget
 import ai.opencode.feature.drawer.R
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +26,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
@@ -42,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -222,7 +217,7 @@ object DrawerTunables {
 
     // Spacing. The leading edge is derived (`rowEdge + textInset`).
     /** Row height. */
-    val rowHeight: Dp = 36.dp
+    val rowHeight: Dp = 24.dp
     /** Row title line height. */
     val rowLineHeight: TextUnit = 18.sp
     /** Gap between rows. */
@@ -238,9 +233,9 @@ object DrawerTunables {
     /** Row text. */
     val rowFont: DrawerTextStyle = DrawerTextStyle.Subheadline
     /** Room above a header. */
-    val sectionAbove: Dp = 4.dp
+    val sectionAbove: Dp = 2.dp
     /** Header height. */
-    val sectionHeight: Dp = 24.dp
+    val sectionHeight: Dp = 20.dp
     /** Room below a header. */
     val sectionBelow: Dp = 0.dp
     /** Header text. */
@@ -266,7 +261,7 @@ object DrawerTunables {
     /** Title text. */
     val titleFont: DrawerTextStyle = DrawerTextStyle.Title
     /** New Session button height. */
-    val footerHeight: Dp = 50.dp
+    val footerHeight: Dp = 44.dp
     /** New Session padding. */
     val footerPadding: Dp = 18.dp
     /**
@@ -287,7 +282,7 @@ object DrawerTunables {
     /** Pinned and Recents. */
     val sectionBreak: DrawerSectionBreak = DrawerSectionBreak.Header
     /** Gap between sections. */
-    val sectionGap: Dp = 4.dp
+    val sectionGap: Dp = 2.dp
     /** Unread and waiting tone. */
     val unreadTone: DrawerTone = DrawerTone.Primary
     /** Read weight. */
@@ -457,8 +452,8 @@ fun DrawerShortcutLabel(
 }
 
 /**
- * A pinned drawer entry (Usage Insights, Server Info) above the session list: a compact card with
- * a symbol, a semibold title and a 48 dp target.
+ * A pinned drawer entry (Usage Insights, Server Info) above the session list: a transparent row
+ * with a symbol and a semibold title on the drawer's leading edge.
  */
 @Composable
 fun DrawerPinnedEntryRow(
@@ -469,18 +464,12 @@ fun DrawerPinnedEntryRow(
     contentDescription: String = title,
 ) {
     val colors = OpenCodeTheme.colors
-    val shape = RoundedCornerShape(14.dp)
-    val fill = colors.text.copy(alpha = if (colors.isDark) 0.10f else 0.06f)
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clip(shape)
-            .background(fill, shape)
-            .openCodeHairline(shape)
+            .heightIn(min = 30.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .openCodeTapTarget()
-            .padding(horizontal = 14.dp)
+            .padding(start = DrawerMetrics.textInset, end = DrawerMetrics.trailingInset)
             .clearAndSetSemantics {
                 this.contentDescription = contentDescription
                 role = Role.Button

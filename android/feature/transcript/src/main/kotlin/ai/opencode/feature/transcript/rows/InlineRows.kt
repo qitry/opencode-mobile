@@ -90,6 +90,11 @@ data class InlineToolRow(
         }
     }
 
+    /** A lone row starts collapsed at every verbosity; the reader opens it to see the body. */
+    fun directStartsOpen(verbosity: TranscriptVerbosity): Boolean = when (verbosity) {
+        TranscriptVerbosity.Low, TranscriptVerbosity.Medium, TranscriptVerbosity.High -> false
+    }
+
     companion object {
         internal const val REPEAT_COUNT = "repeatCount"
 
@@ -252,7 +257,7 @@ data class InlineToolRow(
         }
 
         /**
-         * The rows that render directly, without a Used N group: one tool call (a lone subagent or
+         * The rows that render standalone, without a Used N group: one tool call (a lone subagent or
          * tool, with any notices beside it) or a lone notice. Null when several tools/subagents fold.
          */
         fun directRows(rows: List<InlineToolRow>): List<InlineToolRow>? {

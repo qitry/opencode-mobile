@@ -3,6 +3,7 @@ package ai.opencode.core.ui
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 
 /**
  * A glass menu anchored to the layout this is placed in (call it inside a box the button's size),
@@ -15,6 +16,7 @@ fun OpenCodeButtonMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    width: Dp? = null,
     initialScroll: (viewportPx: Int) -> Int = { 0 },
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -25,6 +27,7 @@ fun OpenCodeButtonMenu(
         maxHeight = null,
         initialScroll = initialScroll,
         contentModifier = modifier,
+        menuWidth = width,
         content = content,
     )
 }

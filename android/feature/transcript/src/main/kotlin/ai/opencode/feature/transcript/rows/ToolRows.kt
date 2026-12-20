@@ -373,26 +373,20 @@ private fun InlineToolRowView(
     direct: Boolean = false,
 ) {
     when (val kind = row.kind) {
-        // The subagent card stays a card, in the band or directly.
-        is InlineToolRow.Kind.Tool if kind.call.isSubagent() -> {
-            SubagentToolView(
-                kind.call,
-                subagents,
-                if (direct) Modifier else Modifier.padding(vertical = InlineRowMetrics.rowPadding),
-            )
-            ScriptLinks(entry, row)
+        is InlineToolRow.Kind.Tool -> when {
+            // The subagent card stays a card inside a Used N group.
+            kind.call.isSubagent() && !direct -> {
+                SubagentToolView(
+                    kind.call,
+                    subagents,
+                    Modifier.padding(vertical = InlineRowMetrics.rowPadding),
+                )
+                ScriptLinks(entry, row)
+            }
+            else -> InlineRowDisclosure(entry, row, listOf(row.id to kind.call), standalone = direct)
         }
         is InlineToolRow.Kind.Notice -> InlineRowLabel(row, Modifier.semantics(mergeDescendants = true) {})
-        is InlineToolRow.Kind.Tool -> if (direct) {
-            DirectInlineToolRow(entry, row, listOf(row.id to kind.call))
-        } else {
-            InlineRowDisclosure(entry, row, listOf(row.id to kind.call))
-        }
-        is InlineToolRow.Kind.Reads -> if (direct) {
-            DirectInlineToolRow(entry, row, row.memberIDs.zip(kind.calls))
-        } else {
-            InlineRowDisclosure(entry, row, row.memberIDs.zip(kind.calls))
-        }
+        is InlineToolRow.Kind.Reads -> InlineRowDisclosure(entry, row, row.memberIDs.zip(kind.calls), standalone = direct)
     }
 }
 
@@ -456,56 +450,14 @@ private fun ScriptSheet(entry: TranscriptEntry, key: String, script: OpenCodeToo
 }
 
 @Composable
-private fun DirectInlineToolRow(
-    entry: TranscriptEntry,
-    row: InlineToolRow,
-    bodies: List<Pair<String, OpenCodeToolCall>>,
-) {
-    val failedLabel = stringResource(R.string.transcript_tool_failed)
-    val runningLabel = stringResource(R.string.transcript_tool_running)
-    var detailFits by remember(row.id) { mutableStateOf(true) }
-    val script = scriptsOf(entry, row).firstOrNull()
-    var scriptOpen by remember(row.id) { mutableStateOf(false) }
-    val status = if (row.isFailed) failedLabel else if (row.isRunning) runningLabel else null
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            InlineRowLabel(
-                row,
-                Modifier
-                    .weight(1f)
-                    .semantics(mergeDescendants = true) {
-                        if (status != null) stateDescription = status
-                    },
-                onDetailFits = { detailFits = it },
-            )
-            if (script != null) {
-                Text(
-                    stringResource(R.string.transcript_tool_view_script),
-                    Modifier
-                        .padding(start = TranscriptMetrics.compact, end = TranscriptMetrics.compact)
-                        .minimumHitTarget(target = Modifier.rowClickable(role = Role.Button) { scriptOpen = true }),
-                    style = OpenCodeTextStyles.footnote.copy(fontWeight = FontWeight.Medium),
-                    color = OpenCodeTheme.colors.secondaryText,
-                    maxLines = 1,
-                )
-            }
-        }
-        if (scriptOpen && script != null) ScriptSheet(entry, "${row.id}:script:${script.id}", script.call) { scriptOpen = false }
-        Column(Modifier.padding(top = TranscriptMetrics.compact), verticalArrangement = Arrangement.spacedBy(TranscriptMetrics.clustered)) {
-            val headerDetail = if (bodies.size == 1 && detailFits) row.detail else null
-            for ((id, call) in bodies) ToolBody(entry, id, call, headerDetail)
-        }
-    }
-}
-
-@Composable
 private fun InlineRowDisclosure(
     entry: TranscriptEntry,
     row: InlineToolRow,
     bodies: List<Pair<String, OpenCodeToolCall>>,
+    standalone: Boolean = false,
 ) {
     val disclosure = LocalTranscriptRowContext.current.disclosure
-    val startsOpen = row.startsOpen(disclosure.verbosity)
+    val startsOpen = if (standalone) row.directStartsOpen(disclosure.verbosity) else row.startsOpen(disclosure.verbosity)
     val expanded = disclosure.isOpen(Kind, row.id, startsOpen)
     val toggle = { disclosure.toggle(Kind, row.id, entry.id, crossFades = true, startsOpen = startsOpen) }
     val failedLabel = stringResource(R.string.transcript_tool_failed)
@@ -537,9 +489,14 @@ private fun InlineRowDisclosure(
                         ).joinToString(", ")
                     },
                 onDetailFits = { detailFits = it },
+                trailing = if (standalone) {
+                    { InlineRowChevron(expanded) }
+                } else {
+                    {}
+                },
             )
             // Desktop shows this on hover; a phone shows it once the row is open.
-            if (expanded && script != null) {
+            if ((expanded || standalone) && script != null) {
                 Text(
                     stringResource(R.string.transcript_tool_view_script),
                     Modifier
@@ -559,6 +516,23 @@ private fun InlineRowDisclosure(
             }
         }
     }
+}
+
+@Composable
+private fun RowScope.InlineRowChevron(expanded: Boolean) {
+    val reducedMotion = rememberReduceMotion()
+    val rotation by animateFloatAsState(
+        if (!reducedMotion && expanded) 90f else 0f,
+        if (reducedMotion) snap() else DisclosureMotion.animation(expanded),
+        label = "ToolRowChevron",
+    )
+    OpenCodeIcon(
+        if (reducedMotion && expanded) "chevron.down" else "chevron.right",
+        contentDescription = null,
+        modifier = Modifier.align(Alignment.CenterVertically).padding(start = 4.dp).graphicsLayer { rotationZ = rotation },
+        size = 16.dp,
+        tint = OpenCodeTheme.colors.tertiaryText,
+    )
 }
 
 /** Where the header's chips go: each name between two [ToolGroupLabel.CHIP_EDGE]s, edges included. */
@@ -581,7 +555,12 @@ private fun chipRects(title: String, layout: TextLayoutResult): List<Rect> {
  * and only failures are marked, in red.
  */
 @Composable
-private fun InlineRowLabel(row: InlineToolRow, modifier: Modifier = Modifier, onDetailFits: (Boolean) -> Unit = {}) {
+private fun InlineRowLabel(
+    row: InlineToolRow,
+    modifier: Modifier = Modifier,
+    onDetailFits: (Boolean) -> Unit = {},
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
     val colors = OpenCodeTheme.colors
     val style = OpenCodeTextStyles.subheadline
     Row(
@@ -595,6 +574,7 @@ private fun InlineRowLabel(row: InlineToolRow, modifier: Modifier = Modifier, on
             modifier = Modifier.padding(top = glyphFirstLineTop(style)),
         )
         InlineRowText(row, style, onDetailFits)
+        trailing()
     }
 }
 

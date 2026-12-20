@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
@@ -20,7 +22,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import kotlin.math.max
 
 /** Reaches the resting content top (`SessionHeaderStyle.RESTING_GAP`) so nothing rests under the band. */
-private val HEADER_BLUR_TAIL = 8.dp
+private val HEADER_BLUR_TAIL = 12.dp
 
 /**
  * The progressive-blur band behind the session header: full blur through the status bar, fading
@@ -57,6 +59,9 @@ fun SessionHeaderBackdrop(
     val blurStyle = remember(bandHeightPx) {
         HazeBlurStyle {
             blurRadius(24.dp)
+            noiseFactor(0f)
+            backgroundColor(Color.Transparent)
+            blurredEdgeTreatment(BlurredEdgeTreatment.Unbounded)
             progressive(
                 HazeProgressive.verticalGradient(
                     startY = 0f,
@@ -68,5 +73,5 @@ fun SessionHeaderBackdrop(
         }
     }
     val input = remember(hazeState) { HazeInput.Sources(hazeState) }
-    Box(baseModifier.hazeBlur(input = input, style = blurStyle))
+    Box(baseModifier.hazeBlur(input = input, style = blurStyle, expandLayerBounds = true))
 }

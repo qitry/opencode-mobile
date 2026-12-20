@@ -169,7 +169,7 @@
     <string name="drawer_appearance_preview_change_scroll">新文字出現時固定捲動位置。</string>
     <string name="drawer_appearance_preview_change_tools">讓**工具進度**一目了然。</string>
     <string name="drawer_notifications_change_error">無法變更通知設定，請再試一次。</string>
-    <string name="drawer_usage_insights_title">使用洞察</string>
+    <string name="drawer_usage_insights_title">词元使用统计</string>
     <string name="drawer_usage_insights_refresh">重新整理</string>
     <string name="drawer_usage_insights_cancel">取消</string>
     <string name="drawer_usage_insights_progress">正在載入第 %1$d / %2$d 個工作階段</string>

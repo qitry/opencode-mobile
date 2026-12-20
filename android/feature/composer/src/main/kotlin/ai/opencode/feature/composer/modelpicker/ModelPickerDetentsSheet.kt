@@ -165,6 +165,9 @@ internal val LocalModelSheetHideThen = staticCompositionLocalOf<((() -> Unit) ->
 /** Yellow swipe tint (One Picker's swipe actions). */
 internal val FavoriteYellow = Color(0xFFFFCC00)
 
+internal fun favoriteSwipeActionVisible(direction: SwipeToDismissBoxValue): Boolean =
+    direction != SwipeToDismissBoxValue.Settled
+
 /**
  * A trailing swipe that favorites or unfavorites the row: swiped past the threshold it toggles and
  * springs back.
@@ -200,14 +203,17 @@ internal fun FavoriteSwipeBox(
         modifier = modifier,
         enableDismissFromStartToEnd = swipesFromStart,
         backgroundContent = {
-            Row(
-                Modifier.fillMaxSize().background(tint).padding(horizontal = 20.dp),
-                horizontalArrangement = if (swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Arrangement.Start else Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OpenCodeIcon(if (isFavorite) SFSymbol.StarSlash else favoriteSymbol, null, size = 20.dp, tint = Color.White)
-                Spacer(Modifier.width(6.dp))
-                Text(if (isFavorite) stringResource(R.string.composer_model_unfavorite) else stringResource(R.string.composer_model_favorite), color = Color.White, style = OpenCodeTextStyles.subheadline)
+            val direction = swipe.dismissDirection
+            if (favoriteSwipeActionVisible(direction)) {
+                Row(
+                    Modifier.fillMaxSize().background(tint).padding(horizontal = 20.dp),
+                    horizontalArrangement = if (direction == SwipeToDismissBoxValue.StartToEnd) Arrangement.Start else Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OpenCodeIcon(if (isFavorite) SFSymbol.StarSlash else favoriteSymbol, null, size = 20.dp, tint = Color.White)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (isFavorite) stringResource(R.string.composer_model_unfavorite) else stringResource(R.string.composer_model_favorite), color = Color.White, style = OpenCodeTextStyles.subheadline)
+                }
             }
         },
         onDismiss = onDismiss,

@@ -188,8 +188,6 @@ private fun BlockContent(kind: Kind, grown: List<TranscriptTextReveal.Arrival>, 
                                 layout(width, placeable.height) { placeable.place(0, 0) }
                             },
                             softWrap = false, selectionKey = selection,
-                            showStreamingCaret = isGrowingTail,
-                            streamingLineHighlight = isGrowingTail,
                             onTextLayout = {
                                 firstLineEnd.intValue = it.getLineRight(0).roundToInt()
                                 // The only line sits centred in the block, so the whole corner is covered.
@@ -259,7 +257,6 @@ private fun BlockText(
         ArrivingText(
             presented, presented.mapArrivals(grown), textStyle, tint,
             selectionKey = selection,
-            showStreamingCaret = isGrowingTail,
             onTextLayout = onTextLayout,
         )
     }

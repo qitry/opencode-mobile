@@ -60,7 +60,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import ai.opencode.feature.media.LinkMenu
 import ai.opencode.feature.media.LinkMenuHandler
 import ai.opencode.feature.media.LinkMenuText
@@ -114,8 +113,6 @@ internal fun ArrivingText(
     overflow: TextOverflow = TextOverflow.Clip,
     maxLines: Int = Int.MAX_VALUE,
     selectionKey: TranscriptSelectionLeafKey? = null,
-    showStreamingCaret: Boolean = false,
-    streamingLineHighlight: Boolean = false,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
     val context = LocalTranscriptRowContext.current
@@ -126,12 +123,8 @@ internal fun ArrivingText(
     val colors = OpenCodeTheme.colors
     val density = LocalDensity.current
     val now = reveal.now()
-    val wordStagger = reveal.wordStagger()
-    val tokens = remember(arrivals, presented.text, wordStagger) {
-        TranscriptTextReveal.tokens(arrivals, presented.text, wordStagger)
-    }
     // Typeset math sits in the text as images; it appears without the per-character fade.
-    val active = if (presented.hasMath) emptyList() else tokens.filter { now - it.time < it.duration }
+    val active = if (presented.hasMath) emptyList() else arrivals.filter { now - it.time < it.duration }
     val ends = active.maxOfOrNull { it.time + it.duration }
     val frame = rememberRevealFrame(ends, reveal.now)
     // Offscreen layer for DstOut/Plus chunk fades (drawn inside `drawWithContent` instead of
@@ -207,11 +200,9 @@ internal fun ArrivingText(
                         }
                         val fading = result != null && offscreenLayer != null && active.isNotEmpty() &&
                             ends != null && drawNow < ends && size.width > 0f && size.height > 0f
-                        val highlight = if (streamingLineHighlight && result != null && size.width > 0f && size.height > 0f) result else null
                         if (fading) {
                             offscreenLayer.compositingStrategy = LayerCompositingStrategy.Offscreen
                             offscreenLayer.record {
-                                if (highlight != null) drawStreamingHighlight(highlight, colors.text.copy(alpha = 0.05f))
                                 if (chipGlyphs != null) {
                                     for (chip in presented.chips) drawChipBackground(result, chip, emPx, chipStyle, chip.url == pressed)
                                 }
@@ -223,7 +214,6 @@ internal fun ArrivingText(
                             }
                             drawLayer(offscreenLayer)
                         } else {
-                            if (highlight != null) drawStreamingHighlight(highlight, colors.text.copy(alpha = 0.05f))
                             if (result != null && chipGlyphs != null) {
                                 for (chip in presented.chips) drawChipBackground(result, chip, emPx, chipStyle, chip.url == pressed)
                             }
@@ -231,9 +221,6 @@ internal fun ArrivingText(
                             if (result != null && chipGlyphs != null) {
                                 for (chip in presented.chips) drawChipGlyph(result, chip, emPx, chipStyle, chipGlyphs)
                             }
-                        }
-                        if (showStreamingCaret && result != null) {
-                            drawStreamingCaret(result, colors.secondaryText.copy(alpha = 0.75f))
                         }
                     }
                     .then(
@@ -333,50 +320,19 @@ private fun inLinkBox(layout: TextLayoutResult, presented: PresentedText, positi
     }
 }
 
-/** Erases each arriving word token by `1 - opacity` (DstOut over the offscreen layer). */
-private fun DrawScope.eraseArriving(layout: TextLayoutResult, active: List<TranscriptTextReveal.Token>, now: Double) {
+/** Erases each arriving chunk's characters by `1 - opacity` (DstOut over the offscreen layer). */
+private fun DrawScope.eraseArriving(layout: TextLayoutResult, active: List<TranscriptTextReveal.Arrival>, now: Double) {
     val length = layout.layoutInput.text.length
-    for (token in active) {
-        val start = token.start.coerceIn(0, length)
-        val end = token.end.coerceIn(start, length)
+    val sorted = active.sortedBy { it.offset }
+    for ((index, arrival) in sorted.withIndex()) {
+        val start = arrival.offset.coerceIn(0, length)
+        val end = (if (index + 1 < sorted.size) sorted[index + 1].offset else length).coerceIn(start, length)
         if (end <= start) continue
-        val hidden = 1f - TranscriptTextReveal.opacity(token.time, token.duration, now)
+        val hidden = 1f - TranscriptTextReveal.opacity(arrival, now)
         if (hidden <= 0.004f) continue
         val path: Path = layout.getPathForRange(start, end)
         drawPath(path, Color.Black, alpha = hidden, blendMode = BlendMode.DstOut)
     }
-}
-
-/** A quiet band behind the last code line while it is the growing tail. */
-private fun DrawScope.drawStreamingHighlight(layout: TextLayoutResult, color: Color) {
-    if (layout.lineCount == 0) return
-    val line = layout.lineCount - 1
-    val top = layout.getLineTop(line)
-    val bottom = layout.getLineBottom(line)
-    if (bottom <= top) return
-    val radius = 4.dp.toPx()
-    drawRoundRect(
-        color,
-        Offset(0f, top),
-        Size(layout.size.width.toFloat(), bottom - top),
-        CornerRadius(radius, radius),
-    )
-}
-
-/** A small static caret just past the growing tail's last glyph. */
-private fun DrawScope.drawStreamingCaret(layout: TextLayoutResult, color: Color) {
-    if (layout.lineCount == 0) return
-    val line = layout.lineCount - 1
-    val lineRight = layout.getLineRight(line)
-    val top = layout.getLineTop(line)
-    val bottom = layout.getLineBottom(line)
-    if (bottom <= top) return
-    val width = 2.dp.toPx()
-    val height = (bottom - top) * 0.85f
-    val maxX = (size.width - width).coerceAtLeast(0f)
-    val x = (lineRight + 2.dp.toPx()).coerceIn(0f, maxX)
-    val y = top + (bottom - top - height) / 2f
-    drawRoundRect(color, Offset(x, y), Size(width, height), CornerRadius(width / 2f, width / 2f))
 }
 
 private class ChipGlyphs(val session: Painter, val subagent: Painter, val muted: Painter)

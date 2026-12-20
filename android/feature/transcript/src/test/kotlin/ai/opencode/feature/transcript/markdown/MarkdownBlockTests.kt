@@ -721,15 +721,6 @@ class TranscriptTextRevealTests {
         assertTrue((arrivals[0] ?: emptyList()).all { it.offset < 9 })
     }
 
-    @Test fun arrivalSplitsIntoStaggeredWordTokens() {
-        val text = "one two three"
-        val tokens = TranscriptTextReveal.tokens(listOf(arrival(0, 1.0, 0.2)), text, wordStagger = 0.01)
-        assertEquals(listOf("one ", "two ", "three"), tokens.map { text.substring(it.start, it.end) })
-        assertEquals(listOf(1.0, 1.01, 1.02), tokens.map { it.time })
-        assertEquals(listOf(0.2, 0.2, 0.2), tokens.map { it.duration })
-        assertTrue(TranscriptTextReveal.tokens(emptyList(), text).isEmpty())
-    }
-
     /** The per-flush work (arrivals and cached lengths) stays O(1)-ish across a 20 kB stream. */
     @Test fun twentyKilobyteStreamedReplyInTwoHundredChunksStaysWithinPerFlushBudget() {
         val chunk = "token_stream_word ".repeat(5) + "end_chunk " // 100 bytes

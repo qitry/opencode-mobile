@@ -307,7 +307,7 @@ private fun ThinkingLevelSection(
     val thumbRadius = 11.dp
     val nodeInset = thumbRadius + 2.dp
     val trackHeight = 26.dp
-    val centerY = 34.dp
+    val centerY = 17.dp
     val blue = if (colors.isDark) Color(0xFF4C9DFF) else Color(0xFF1E6FE0)
     val blueLight = if (colors.isDark) Color(0xFF8BC4FF) else Color(0xFF5AA7FF)
     val indigo = if (colors.isDark) Color(0xFF7B7CFF) else Color(0xFF4F46E5)
@@ -377,7 +377,7 @@ private fun ThinkingLevelSection(
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .height(34.dp)
                 .onSizeChanged { trackWidthPx = it.width }
                 .pointerInput(scale, trackWidthPx) {
                     val levelCount = scale.count
@@ -474,8 +474,11 @@ private fun ThinkingLevelSection(
                 cornerRadius = CornerRadius(radius, radius),
             )
 
+            // At the top level the fill must run to the capsule's right end so the rounded cap stays coloured.
+            val atMax = thumbPosition >= (count - 1).toFloat() - 0.0001f
+            val fillEnd = if (atMax) width else thumbX
             clipPath(capsule) {
-                if (thumbX > 1f) {
+                if (fillEnd > 1f) {
                     drawRect(
                         brush = Brush.horizontalGradient(
                             colors = if (isTop) listOf(blue, indigo, violet) else listOf(blue, blueLight),
@@ -483,17 +486,17 @@ private fun ThinkingLevelSection(
                             endX = width,
                         ),
                         topLeft = Offset(0f, cy - radius),
-                        size = Size(thumbX, trackH),
+                        size = Size(fillEnd, trackH),
                     )
-                    if (isHigh && !colors.highContrast && thumbX > 18.dp.toPx()) {
+                    if (isHigh && !colors.highContrast && fillEnd > 18.dp.toPx()) {
                         val starCount = if (isTop) 16 else 10
                         val edge = 2.dp.toPx()
-                        val maxX = (thumbX - edge).coerceAtLeast(edge)
+                        val maxX = (fillEnd - edge).coerceAtLeast(edge)
                         for (i in 0 until starCount) {
                             val seed = (i * 0.6180339f + 0.17f) % 1f
                             val drift = if (reduceMotion) 0f else phase * (if (i % 2 == 0) 1f else -1f) * 0.05f
                             val nx = ((seed + drift) % 1f + 1f) % 1f
-                            val px = (nx * thumbX).coerceIn(edge, maxX)
+                            val px = (nx * fillEnd).coerceIn(edge, maxX)
                             val wave = sin((seed * 6.283f + phase * 6.283f + i * 0.9f).toDouble()).toFloat()
                             val py = cy + wave * radius * 0.55f
                             val twinkle = if (reduceMotion) 0.78f else 0.52f + 0.34f * sin((phase * 6.283f + i * 1.7f).toDouble()).toFloat()

@@ -16,6 +16,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -52,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -330,6 +332,11 @@ private fun ThinkingLevelSection(
         label = "particlePhase",
     )
     val pulse = if (reduceMotion) 0f else sin(particlePhase * 2f * PI.toFloat())
+    val dragRing by animateFloatAsState(
+        targetValue = if (dragging) 1f else 0f,
+        animationSpec = Motion.layout.animation(reduceMotion = reduceMotion),
+        label = "thinkingDragRing",
+    )
 
     LaunchedEffect(currentIndex, scale, dragging) {
         if (!dragging) {
@@ -529,15 +536,15 @@ private fun ThinkingLevelSection(
                     )
                 }
             }
-            // The drag disc's translucent rim is only shown while dragging.
-            if (dragging) {
+            // The drag disc's translucent rim fades in only while dragging.
+            if (dragRing > 0.01f) {
                 drawCircle(
-                    color = glowColor.copy(alpha = 0.18f),
+                    color = glowColor.copy(alpha = 0.18f * dragRing),
                     radius = 17.5.dp.toPx(),
                     center = Offset(thumbX, cy),
                 )
                 drawCircle(
-                    color = glowColor.copy(alpha = 0.55f),
+                    color = glowColor.copy(alpha = 0.55f * dragRing),
                     radius = 15.dp.toPx(),
                     center = Offset(thumbX, cy),
                     style = Stroke(width = 1.6.dp.toPx()),
@@ -548,28 +555,51 @@ private fun ThinkingLevelSection(
                 radius = 11.5.dp.toPx(),
                 center = Offset(thumbX, cy + 1.5.dp.toPx()),
             )
+            val thumbR = thumbRadius.toPx()
             drawCircle(
                 color = Color.White,
-                radius = thumbRadius.toPx(),
+                radius = thumbR,
                 center = Offset(thumbX, cy),
             )
-            // A tiny galaxy inside the drag disc: twinkling stars instead of a plain light dot.
-            val galaxyRadius = 7.2.dp.toPx()
-            val galaxyCount = if (isTop) 7 else if (isHigh) 5 else 4
-            val galaxyColors = listOf(blue, violet, pink)
-            for (i in 0 until galaxyCount) {
-                val angle = (i * 2.399f) + (if (reduceMotion) 0f else particlePhase * 2f * PI.toFloat())
-                val distance = galaxyRadius * (0.28f + 0.62f * ((i * 0.618f) % 1f))
-                val cx = thumbX + kotlin.math.cos(angle) * distance
-                val cyStar = cy + sin(angle) * distance
-                val twinkle = 0.55f + 0.4f * sin((particlePhase * 6.283f + i * 1.9f).toDouble()).toFloat()
-                drawSparkle(
-                    center = Offset(cx, cyStar),
-                    outer = (if (i == 0) 2.5f else 1.8f).dp.toPx(),
-                    inner = (if (i == 0) 0.8f else 0.55f).dp.toPx(),
-                    color = galaxyColors[i % galaxyColors.size].copy(alpha = twinkle.coerceIn(0.45f, 0.95f)),
-                    rotation = angle,
+            // A tiny starfield inside the drag disc: clipped twinkling stars instead of a single dot.
+            val thumbClip = Path().apply {
+                addOval(Rect(thumbX - thumbR, cy - thumbR, thumbX + thumbR, cy + thumbR))
+            }
+            clipPath(thumbClip) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(glowColor.copy(alpha = if (isTop) 0.24f else 0.14f), Color.Transparent),
+                        center = Offset(thumbX, cy),
+                        radius = thumbR,
+                    ),
+                    radius = thumbR,
+                    center = Offset(thumbX, cy),
                 )
+                val starCount = if (isTop) 13 else if (isHigh) 10 else 7
+                val starColors = listOf(blue, violet, pink)
+                for (i in 0 until starCount) {
+                    val angle = (i * 2.399f) + (if (reduceMotion) 0f else particlePhase * 2f * PI.toFloat())
+                    val distance = thumbR * (0.12f + 0.68f * ((i * 0.618f) % 1f))
+                    val sx = thumbX + kotlin.math.cos(angle) * distance
+                    val sy = cy + sin(angle) * distance
+                    val twinkle = 0.55f + 0.4f * sin((particlePhase * 6.283f + i * 1.9f).toDouble()).toFloat()
+                    val alpha = twinkle.coerceIn(0.35f, 0.95f)
+                    if (i % 3 == 0) {
+                        drawSparkle(
+                            center = Offset(sx, sy),
+                            outer = (if (i == 0) 2.4f else 1.7f).dp.toPx(),
+                            inner = (if (i == 0) 0.75f else 0.5f).dp.toPx(),
+                            color = starColors[i % starColors.size].copy(alpha = alpha),
+                            rotation = angle,
+                        )
+                    } else {
+                        drawCircle(
+                            color = Color.White.copy(alpha = alpha.coerceAtLeast(0.5f)),
+                            radius = (if (i % 4 == 0) 1.15f else 0.75f).dp.toPx(),
+                            center = Offset(sx, sy),
+                        )
+                    }
+                }
             }
         }
     }

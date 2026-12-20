@@ -67,7 +67,7 @@ internal fun thoughtShouldAutoCollapse(previousInProgress: Boolean, inProgress: 
 @Composable
 internal fun ThoughtGroupView(entry: TranscriptEntry, groupKey: String, items: List<OpenCodeTranscriptItem>) {
     Column(
-        Modifier.fillMaxWidth().padding(end = TranscriptMetrics.compact, bottom = TranscriptMetrics.clustered),
+        Modifier.fillMaxWidth().padding(end = TranscriptMetrics.compact),
         verticalArrangement = Arrangement.spacedBy(TranscriptMetrics.clustered),
     ) {
         for (item in items) {

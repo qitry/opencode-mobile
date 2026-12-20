@@ -431,7 +431,7 @@ fun HomeDrawer(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = DrawerMetrics.rowEdge)
-                        .padding(top = 2.dp, bottom = 4.dp),
+                        .padding(top = 2.dp, bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     UsageInsightsEntryRow(onClick = openUsageInsights)

@@ -91,6 +91,7 @@ private class GlassMenuEntry(
     var anchor by mutableStateOf(Rect.Zero)
     var maxHeight by mutableStateOf<Dp?>(null)
     var menuWidth by mutableStateOf<Dp?>(null)
+    var fitContent by mutableStateOf(false)
     var scrollable by mutableStateOf(true)
     var onDismiss by mutableStateOf(initialDismiss)
     var content: @Composable ColumnScope.() -> Unit by mutableStateOf(initialContent)
@@ -249,6 +250,7 @@ fun OpenCodeGlassMenu(
     maxHeight: Dp? = null,
     scrollable: Boolean = true,
     width: Dp? = null,
+    fitContent: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     GlassMenuAnchor(
@@ -260,6 +262,7 @@ fun OpenCodeGlassMenu(
         contentModifier = Modifier,
         scrollable = scrollable,
         menuWidth = width,
+        fitContent = fitContent,
         content = content,
     )
 }
@@ -274,6 +277,7 @@ internal fun GlassMenuAnchor(
     contentModifier: Modifier = Modifier,
     scrollable: Boolean = true,
     menuWidth: Dp? = null,
+    fitContent: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val backdrop = LocalGlassBackdrop.current
@@ -288,6 +292,7 @@ internal fun GlassMenuAnchor(
             entry.anchor = anchor
             entry.maxHeight = maxHeight
             entry.menuWidth = menuWidth
+            entry.fitContent = fitContent
             entry.scrollable = scrollable
             entry.onDismiss = { currentDismiss() }
             entry.content = currentContent
@@ -425,6 +430,7 @@ private fun GlassMenuSlot(
                 tint = tint,
                 opaque = colors.highContrast,
                 menuWidth = entry.menuWidth,
+                fitContent = entry.fitContent,
                 modifier = Modifier.graphicsLayer {
                     transformOrigin = origin.value
                     scaleX = scaleAnim.value
@@ -462,6 +468,7 @@ private fun GlassMenuCard(
     tint: Color,
     opaque: Boolean,
     menuWidth: Dp?,
+    fitContent: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = OpenCodeTheme.colors
@@ -487,6 +494,7 @@ private fun GlassMenuCard(
         .then(
             when {
                 menuWidth != null -> Modifier.width(menuWidth)
+                fitContent -> Modifier.widthIn(min = 112.dp, max = 150.dp).width(IntrinsicSize.Max)
                 entry.scrollable -> Modifier.widthIn(min = 200.dp, max = 340.dp).width(IntrinsicSize.Max)
                 else -> Modifier.widthIn(min = 200.dp, max = 340.dp)
             },

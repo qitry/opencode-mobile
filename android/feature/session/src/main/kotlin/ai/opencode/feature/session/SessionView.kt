@@ -786,7 +786,7 @@ private fun SessionAttachmentDropdown(
     val hostView = LocalView.current
     val firstRow = remember { AccessibilityFocusTarget() }
     MenuReturnsTalkBackFocus(expanded, menu.plusButton)
-    OpenCodeButtonMenu(expanded, onDismiss, Modifier.testTag("attachment-menu"), width = 152.dp) {
+    OpenCodeButtonMenu(expanded, onDismiss, Modifier.testTag("attachment-menu"), fitContent = true) {
         MenuTakesTalkBackFocus(hostView, expanded, firstRow)
         for ((index, item) in items.withIndex()) {
             var rowModifier = Modifier.testTag("attachment-menu-${item.name.lowercase()}")

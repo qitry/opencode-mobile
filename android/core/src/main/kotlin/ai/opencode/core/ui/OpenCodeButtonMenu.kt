@@ -17,6 +17,7 @@ fun OpenCodeButtonMenu(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp? = null,
+    fitContent: Boolean = false,
     initialScroll: (viewportPx: Int) -> Int = { 0 },
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -28,6 +29,7 @@ fun OpenCodeButtonMenu(
         initialScroll = initialScroll,
         contentModifier = modifier,
         menuWidth = width,
+        fitContent = fitContent,
         content = content,
     )
 }

@@ -184,8 +184,8 @@ sealed interface TranscriptEntry {
                     is OpenCodeTranscriptItem.Notice if item.goal != null -> RowInsets(turn, turn)
                     else -> RowInsets(flow, flow)
                 }
-                is ToolGroup -> RowInsets(flow, flow)
-                is ThoughtGroup -> RowInsets(flow, flow)
+                is ToolGroup -> RowInsets(TranscriptMetrics.compact, flow)
+                is ThoughtGroup -> RowInsets(flow, TranscriptMetrics.compact)
                 // Belongs to the reply above it; the next row is a new turn.
                 is ReplyEnd -> RowInsets(flow, turn)
             }
